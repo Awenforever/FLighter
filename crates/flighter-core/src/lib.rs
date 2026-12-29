@@ -8,6 +8,7 @@
 pub mod audio;
 pub mod color;
 pub mod config;
+pub mod ipc;
 pub mod layout;
 pub mod model;
 pub mod protocol;

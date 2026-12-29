@@ -1,6 +1,11 @@
 # FLighter architecture
 
-Status: accepted for v1, 2026-12-30. See [ADR-0001](adr/0001-architecture.md) for context and alternatives.
+Status: accepted for v1, 2026-12-30; implementation notes updated for M2. See [ADR-0001](adr/0001-architecture.md) for context and alternatives and [UI.md](UI.md) for the Slint screen design.
+
+## Implementation status (2026-12-30)
+
+- **Implemented and unit-tested:** protocol framing/checksums/section encoder/device-info parser (`flighter-core`), mock transport and device session (`flighter-device`), config schema/atomic store/recovery, schedule evaluator, linear-light colour pipeline, audio DSP and renderers, named-pipe IPC with current-user DACL, native SetupAPI HID transport (compiled, never opened in this phase), DXGI Desktop Duplication + D3D11 compute-shader zone sampler with GDI seed for a static desktop, WASAPI loopback/microphone worker, per-user logon task command builder, hidden platform window for session lock and power broadcasts, daemon engine reconciler, Slint native UI and `flighterctl`.
+- **Deliberately deferred:** HDR duplication formats and tone mapping, rotated displays, letterbox detection, renderer fallback other than the explicit Slint software backend, vendor-app conflict detection, localization strings beyond zh-CN, release packaging, and every real-hardware behavior check. The descriptions below are the target design; where they say "fall back" or "detect", treat that as not yet implemented unless listed above.
 
 ## Design priorities
 

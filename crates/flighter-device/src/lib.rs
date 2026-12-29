@@ -189,6 +189,19 @@ pub fn off_frame_sequence(ids: &mut MessageIds) -> Result<Vec<Vec<u8>>, Protocol
 
 /// Extract a complete RB frame from one input report, accepting either a
 /// leading report ID 0 or a raw frame starting directly with the marker.
+impl<T: Transport + ?Sized> Transport for Box<T> {
+    fn write_report(&mut self, report: &[u8; protocol::REPORT_LEN]) -> Result<(), TransportError> {
+        (**self).write_report(report)
+    }
+
+    fn read_report(
+        &mut self,
+        timeout_ms: u64,
+    ) -> Result<Option<[u8; protocol::REPORT_LEN]>, TransportError> {
+        (**self).read_report(timeout_ms)
+    }
+}
+
 fn extract_rb_frame(raw: &[u8]) -> Option<Vec<u8>> {
     let data = if raw.len() >= 6 && raw[0] == 0 && raw.get(1..3) == Some(b"RB") {
         &raw[1..]

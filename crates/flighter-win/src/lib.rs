@@ -1,5 +1,13 @@
-#![forbid(unsafe_code)]
-//! Windows-specific capture, audio, lifecycle and IPC integration for FLighter.
-//!
-//! This crate is a scaffold. Implementations must keep the hot path allocation
-//! free and may only write to HID from the device owner in flighter-daemon.
+#![deny(unsafe_op_in_unsafe_fn)]
+//! Windows-specific capture, audio, lifecycle, storage and IPC integration for
+//! FLighter. Pure protocol/state logic stays in flighter-core. Unsafe blocks
+//! are confined to thin Win32/COM interop here and carry SAFETY comments.
+
+pub mod audio;
+pub mod autostart;
+pub mod capture;
+pub mod hid;
+pub mod ipc;
+pub mod platform;
+pub mod storage;
+pub mod time;

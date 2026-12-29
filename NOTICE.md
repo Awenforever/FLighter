@@ -56,4 +56,20 @@ SOFTWARE.
 
 ## Slint
 
-The native UI is planned to use Slint. Slint has its own license options; before adding the dependency, FLighter will document the selected tier and required attribution in the About screen. No Slint code is included at this scaffold stage.
+The native UI is built with **Slint 1.19.1** (https://slint.dev), used under the
+Slint Royalty-free 2.0 license option (the crate is published as
+GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0).
+FLighter's own source remains MIT-licensed; this notice does not relicense Slint.
+The required `AboutSlint` attribution is shown at the bottom of the Settings
+sheet, and this NOTICE is shipped alongside the binaries. No Slint source is
+modified or vendored in this repository.
+
+## Other runtime dependencies (selected)
+
+- realfft / rustfft — MIT/Apache-2.0, FFT used by audio analysis.
+- wasapi (HEnquist) — MIT, WASAPI bindings.
+- windows / windows-core (microsoft) — MIT OR Apache-2.0, Win32 bindings.
+- serde / serde_json — MIT OR Apache-2.0, configuration and IPC serialization.
+- crossbeam-channel — MIT OR Apache-2.0, bounded engine event queue.
+Full transitive versions and licenses are pinned in `Cargo.lock` and can be
+enumerated with `cargo metadata`.
