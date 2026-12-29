@@ -96,13 +96,16 @@ pub fn apply_state(window: &MainWindow, state: &UiState) {
         .collect();
     window.set_leds(ModelRc::new(VecModel::from(dots)));
 
-    // Hero presentation.
-    let (a, b, c) = palette_colors(snapshot, config);
+    // Hero presentation. "Live" means light is actually being emitted: an
+    // audio-reactive strip at silence or an off strip is graphite, not black holes.
+    let lit = runtime.actual_power
+        && snapshot.live_leds.len() >= 3
+        && snapshot.live_leds.iter().any(|led| *led != Rgb::BLACK);
+    let (a, b, c) = palette_colors(snapshot, config, lit);
     window.set_seam_a(a);
     window.set_seam_b(b);
     window.set_seam_c(c);
-    let live = runtime.actual_power;
-    window.set_live(live);
+    window.set_live(lit);
     let (eyebrow, headline, subline, status) = hero_text(snapshot);
     window.set_eyebrow(eyebrow.into());
     window.set_headline(headline.into());
@@ -200,17 +203,11 @@ pub fn apply_state(window: &MainWindow, state: &UiState) {
         .map(|display| ChoiceRow {
             id: display.id.clone().into(),
             label: display.name.clone().into(),
-            detail: format!(
-                "{}×{}{}",
-                display.width,
-                display.height,
-                if display.primary {
-                    " · 主显示器"
-                } else {
-                    ""
-                }
-            )
-            .into(),
+            detail: if display.primary {
+                "主显示器".into()
+            } else {
+                "扩展显示器".into()
+            },
             active: config.capture.display_id.as_deref() == Some(display.id.as_str())
                 || (config.capture.display_id.is_none() && display.primary),
         })
@@ -292,10 +289,15 @@ fn led_positions(config: &Config, led_count: usize) -> Vec<(f32, f32)> {
     points
 }
 
-fn palette_colors(state: &StateSnapshot, config: &Config) -> (Color, Color, Color) {
-    if state.live_leds.iter().all(|led| *led == Rgb::BLACK) {
-        let accent = slint_color(config.static_color);
-        return (accent, accent, accent);
+fn palette_colors(state: &StateSnapshot, _config: &Config, lit: bool) -> (Color, Color, Color) {
+    if !lit {
+        // Neutral graphite when nothing is lit: no leftover amber from a static
+        // colour that is not currently being emitted.
+        return (
+            Color::from_rgb_u8(59, 65, 75),
+            Color::from_rgb_u8(74, 80, 92),
+            Color::from_rgb_u8(59, 65, 75),
+        );
     }
     let sample = |fraction: f32| -> Color {
         let leds = &state.live_leds;
@@ -342,28 +344,20 @@ fn hero_text(state: &StateSnapshot) -> (&'static str, String, String, String) {
             "从下方选择一种光，或调整亮度重新点亮".into(),
             "未点亮".into(),
         ),
-        Mode::Screen => (
-            "SCREEN SYNC",
-            "跟随屏幕".into(),
-            format!(
-                "{} · {} fps{}",
-                runtime
-                    .capture_backend
-                    .clone()
-                    .unwrap_or_else(|| "桌面采集".into()),
-                runtime.stream_fps.round() as i32,
-                if runtime.capture_active {
-                    ""
-                } else {
-                    " · 正在建立采集"
-                }
-            ),
-            if runtime.capture_active {
-                format!("运行中 · {} fps", runtime.stream_fps.round() as i32)
+        Mode::Screen => {
+            let fps = runtime.stream_fps.round() as i32;
+            let (subline, status) = if !runtime.capture_active {
+                ("正在建立桌面采集…".to_string(), "准备中".to_string())
+            } else if fps >= 1 {
+                (format!("桌面实时取色 · 约 {fps} fps"), "运行中".to_string())
             } else {
-                "准备中".into()
-            },
-        ),
+                (
+                    "桌面实时取色 · 等待画面变化".to_string(),
+                    "已就绪".to_string(),
+                )
+            };
+            ("SCREEN SYNC", "跟随屏幕".into(), subline, status)
+        }
         Mode::Audio => (
             "AUDIO REACTIVE",
             match config.audio.mode {

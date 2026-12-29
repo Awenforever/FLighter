@@ -84,11 +84,35 @@ Reviewed before the first Slint line was written:
 | Disconnected | “灯带未连接”, automatic retry visible | engine device state |
 | Offline daemon | neutral “后台引擎未运行” without a crash | UI poll failure |
 
+## Adjustments after the first blind review
+
+An independent reviewer scored the first five screenshots 7/10 and flagged:
+a fixed purple-to-red slider gradient that fought the single-accent rule, an
+audio-silence hero of black holes on a dark card, “运行中 · 0 fps” copy, a
+buried static-colour picker, low-contrast caption text, and an inconsistent
+audio glyph. Changes made before merge:
+
+- Every slider fill now takes `fill`; the brightness rail uses the live light
+  colour and falls back to neutral grey; settings sliders are neutral. The
+  mode-key glyphs are monochrome except the active accent.
+- “Lit” now means actual light output (non-black `live_leds`), not merely
+  `actual_power`. In audio silence and off, LEDs render as graphite outlines,
+  the bottom bar and spill disappear, and no amber residue remains.
+- Screen sync reports “已就绪 / 桌面实时取色 · 等待画面变化” when the capture
+  worker is attached but no new frame is needed, and only says “运行中” with a
+  real fps when frames are flowing; backend jargon moved to diagnostics.
+- Static mode exposes six colour swatches directly in the stage (the same
+  callback as the settings swatches); the settings sheet lists its seven
+  sections at the top and has bottom padding.
+- Window height reduced from 760 to 720 logical px to tighten the bottom band;
+  duplicate resolution text removed from display rows.
+
 ## Accessibility and platform notes
 
-- Minimum target height is 40 px logical for sliders and chips, 44 px for
-  toggles/dots, 102 px for mode keys. Text contrast is ≥ 4.5:1 for body copy
-  and ≥ 7:1 for headlines in the warm-graphite palette.
+- Minimum target height is 40 px logical for sliders, chips and colour
+  dots, 32 px for toggle controls (each sits inside a 44 px row), and 102 px
+  for mode keys. Body and caption text colours were measured against the
+  warm-graphite palette at ≥ 4.5:1 (secondary text raised to #8A909A / #8A8795).
 - The stage never conveys state by colour alone: every mode also has a label
   and an explanatory line, and the status capsule and hero copy name the
   state in words.
