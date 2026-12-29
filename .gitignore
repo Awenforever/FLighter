@@ -1,0 +1,13 @@
+/target/
+/dist/
+/artifacts/
+/coverage/
+/design/.rendered/
+*.pdb
+*.log
+*.rs.bk
+.DS_Store
+Thumbs.db
+.idea/
+.vs/
+.vscode/
