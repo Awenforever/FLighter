@@ -18,7 +18,8 @@ repository = "https://github.com/Awenforever/FLighter"
 
 [workspace.dependencies]
 flighter-core = { path = "crates/flighter-core" }
-flighter-device = { path = "crates/flighter-device" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [profile.release]
 opt-level = 3

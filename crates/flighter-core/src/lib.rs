@@ -5,7 +5,13 @@
 //! colour, scheduling, state transitions and audio feature math can be tested
 //! everywhere without touching a device.
 
+pub mod audio;
+pub mod color;
+pub mod config;
+pub mod layout;
+pub mod model;
 pub mod protocol;
+pub mod schedule;
 
 /// Crate version, reused by the binaries for diagnostics.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
