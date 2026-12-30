@@ -52,7 +52,7 @@ crates/
   flighterctl/      诊断、Mock 回放与受控硬件探针
 ```
 
-详细设计见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/PROTOCOL.md](docs/PROTOCOL.md)、[docs/UI.md](docs/UI.md) 与 [docs/PRIOR_ART.md](docs/PRIOR_ART.md)；发布前验收清单（哪些已验证、哪些等硬件授权）见 [docs/RELEASE_ACCEPTANCE.md](docs/RELEASE_ACCEPTANCE.md)。
+详细设计见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/PROTOCOL.md](docs/PROTOCOL.md)、[docs/UI.md](docs/UI.md) 与 [docs/PRIOR_ART.md](docs/PRIOR_ART.md)；发布前验收清单（哪些已验证、哪些等硬件授权）见 [docs/RELEASE_ACCEPTANCE.md](docs/RELEASE_ACCEPTANCE.md)；发布说明草稿（未发布，含已知限制与回滚到厂商应用的步骤）见 [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md)。
 
 ## 用 Mock 设备运行（不接触灯带）
 
