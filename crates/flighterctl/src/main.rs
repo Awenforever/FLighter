@@ -12,7 +12,7 @@ use flighter_win::ipc::PipeClient;
 
 fn usage() -> ! {
     eprintln!(
-        "flighterctl {}\n\nUSAGE:\n    flighterctl state [--json]\n    flighterctl config\n    flighterctl apply-config <file.json>\n    flighterctl mode <screen|audio|static|off>\n    flighterctl power <on|off>\n    flighterctl brightness <0-100>\n    flighterctl color <#RRGGBB>\n    flighterctl doctor          (read-only local diagnostics, no daemon needed)\n    flighterctl probe <info|off|brightness|static|stream|listen> --allow-hardware [options]\n                                (exclusive real HID probe: low brightness, bounded, auto-off; see probe --help)\n    flighterctl autostart <on|off>  (per-user logon task for the sibling flighter-daemon.exe)",
+        "flighterctl {}\n\nUSAGE:\n    flighterctl state [--json]\n    flighterctl config\n    flighterctl apply-config <file.json>\n    flighterctl mode <screen|audio|static|off>\n    flighterctl power <on|off>\n    flighterctl brightness <0-100>\n    flighterctl color <#RRGGBB>\n    flighterctl doctor          (read-only local diagnostics, no daemon needed)\n    flighterctl probe <info|off|brightness|static|sync-once|stream|sections|listen> --allow-hardware [options]\n                                (exclusive real HID probe: low brightness, bounded, auto-off; see probe --help)\n    flighterctl autostart <on|off>  (per-user HKCU Run logon entry for the sibling flighter-daemon.exe)",
         env!("CARGO_PKG_VERSION")
     );
     std::process::exit(2);
