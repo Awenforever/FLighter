@@ -263,13 +263,16 @@ fn add_tray_icon(
 /// failure only for the first attempt (or after a taskbar restart) so logs do
 /// not fill up in stripped-down sessions where the tray is unavailable.
 unsafe fn try_install_tray(hwnd: HWND, announce: bool) -> bool {
+    // Remove any previous icon before adding the new one: NIM_DELETE targets
+    // hwnd + uID, so deleting an old notifier after NIM_ADD with the same id
+    // would remove the freshly added icon too (observed after TaskbarCreated).
+    if let Some((old_data, old_icon)) = TRAY.with(|slot| slot.borrow_mut().take()) {
+        let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &old_data) };
+        let _ = unsafe { DestroyIcon(old_icon) };
+    }
     match add_tray_icon(hwnd) {
         Ok((data, icon)) => {
-            let previous = TRAY.with(|slot| slot.borrow_mut().replace((data, icon)));
-            if let Some((old_data, old_icon)) = previous {
-                let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &old_data) };
-                let _ = unsafe { DestroyIcon(old_icon) };
-            }
+            TRAY.with(|slot| *slot.borrow_mut() = Some((data, icon)));
             let _ = unsafe { KillTimer(Some(hwnd), TRAY_RETRY_TIMER) };
             true
         }
