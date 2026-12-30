@@ -704,6 +704,7 @@ export component MainWindow inherits Window {
     in-out property <bool> autostart: false;
     in-out property <bool> off-when-locked: true;
     in-out property <int> ui-language: 0;
+    in-out property <string> app-version: "0.1.0";
     in-out property <string> display-id: "";
     in-out property <float> capture-fps: 30.0;
     in-out property <bool> reverse: false;
@@ -1316,7 +1317,7 @@ export component MainWindow inherits Window {
                         SectionTitle { title: @tr("设备与诊断"); caption: @tr("实际输出状态来自后台引擎；界面只发送明确指令。"); }
                         Text { text: root.device-text; color: #C9CDD5; font-size: 12px; wrap: word-wrap; }
                         Text { text: root.runtime-text; color: #7F8590; font-size: 11px; wrap: word-wrap; }
-                        Text { text: "FLighter " + "0.1.0" + " · MIT License"; color: #8A909A; font-size: 11px; }
+                        Text { text: "FLighter " + root.app-version + " · MIT License"; color: #8A909A; font-size: 11px; }
                         Text { text: "Built with Slint. UI toolkit © Slint GmbH and contributors."; color: #8A8795; font-size: 10px; wrap: word-wrap; }
                         AboutSlint { height: 108px; }
                     }
