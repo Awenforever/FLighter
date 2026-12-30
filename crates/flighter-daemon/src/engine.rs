@@ -253,6 +253,11 @@ impl Engine {
             };
             (session, snapshot)
         };
+        // Establish a dark baseline before setting the hardware brightness so a
+        // previously lit effect cannot flash at full brightness on connect.
+        session
+            .send_off(thread::sleep)
+            .map_err(|error| format!("初始化灯带熄灭失败: {error}"))?;
         session
             .send_command(action::SET_BRIGHTNESS, &[100])
             .map_err(|error| format!("初始化灯带亮度失败: {error}"))?;

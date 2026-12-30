@@ -1,6 +1,6 @@
 # USB HID protocol notes
 
-> Status: **draft; hardware verification pending**. Every byte used for live control must be confirmed against the target device (model 000603, firmware 1.9.4) before release. Automated tests use the vectors below and a mock transport.
+> Status: **hardware-verified on 2026-12-30** for model 000603, firmware 1.9.4, 63 LEDs at ≤20% brightness. Remaining open items (maximum section/fps ceiling, 0xF1 cadence, other firmwares) are marked below. Do not generalize to other units without a bounded probe.
 
 ## Identification
 
@@ -8,11 +8,11 @@
 |---|---|
 | Vendor / product | `0x1A86` / `0xFE07` |
 | HID interface | Interface 0, vendor usage page `0xFF00` |
-| HID reports | 64 bytes including report ID `0x00` |
-| Max frame bytes per report | 63 |
+| HID reports | **65 bytes including report ID `0x00`** (1 ID byte + 64 frame bytes) on firmware 1.9.4 |
+| Max frame bytes per report | 64 |
 | Device family | Robobloq QuikLight / DX-Light USB LED controller |
 
-Interface 1 can enumerate as a keyboard and must never be opened by FLighter. The vendor tool and other lighting tools can open the same HID interface concurrently; FLighter will refuse live output when another controller is detected and will run only a single device owner.
+Interface 1 can enumerate as a keyboard and must never be opened by FLighter. The vendor tool and other lighting tools can open the same HID interface concurrently; FLighter refuses live output when another controller is detected and runs only a single device owner.
 
 ## RB command frame
 
@@ -22,7 +22,7 @@ value:  R   B   size   id   action   payload   checksum
 ```
 
 - `size` is the total frame length in bytes, including header and checksum; one byte, so the maximum is 255.
-- `checksum` is the wrapping sum of all preceding bytes modulo 256.
+- `checksum` is the wrapping sum of all preceding bytes modulo 256 (for **outgoing** commands).
 - Message ids correlate command responses; FLighter uses 1..=254 and wraps from 254 to 1.
 
 ## SC stream frame
@@ -33,44 +33,46 @@ value:  S   C   size_be16   id   action   payload   checksum
 ```
 
 - `size_be16` is the total frame length in bytes, big-endian, including header and checksum.
-- Action `0x80` is used for the screen-sync stream.
+- Action `0x80` with a payload of **five-byte section groups** `[start, R, G, B, end]` is the verified screen-sync encoding on firmware 1.9.4.
 - Checksum rule is the same wrapping sum.
 
 ## HID transport
 
-- A logical frame is split into 63-byte chunks; each chunk becomes one 64-byte report with report ID `0x00` first and zero padding in the final report.
+- A logical frame is split into **64-byte chunks**; each chunk becomes one **65-byte report** with report ID `0x00` first and zero padding in the final report. Windows reports `InputReportByteLength = OutputReportByteLength = 65` on the target device. (Earlier notes said 64-byte reports / 63-byte chunks; hardware measurement corrected this.)
 - Reports of one frame are written consecutively; no other command may interleave.
 - Commands with responses are serialized and matched by message id with bounded timeouts. Streaming frames do not wait for an acknowledgement.
+- Input responses: some firmware 1.9.4 responses do not carry a valid arithmetic checksum (the `readDeviceInfo` frame ends in `0x00`; the `0x87` acknowledgement also fails the sum check, while `0x97` acknowledgements validate). The vendor application never validates input checksums; FLighter accepts a zero trailing byte on `readDeviceInfo` and ignores unrelated/status input frames while waiting for the matching id/action.
 
 ## Action codes
 
-The table is the union of published independent notes and local static inspection. Entries marked *unverified* are never sent by automated tests or by the first live build until a controlled probe confirms them.
-
 | Code | Name | Payload | State |
 |---:|---|---|---|
-| 13 (`0x0D`) | `setSyncScreenStatus` | unknown; vendor bundle passes `1` on entry | unverified |
-| 128 (`0x80`) | `setSyncScreen` | screen-sync stream | see payload conflict below |
-| 130 (`0x82`) | `readDeviceInfo` | none | supported by independent notes; confirm offsets on 1.9.4 |
+| 13 (`0x0D`) | `setSyncScreenStatus` | unknown | **Not needed for HID screen sync** on firmware 1.9.4 (SC section streaming worked without it); vendor BLE/dongle paths use it. Not sent by FLighter. |
+| 128 (`0x80`) | `setSyncScreen` | SC frame + five-byte section groups | **Verified on hardware** (see below) |
+| 130 (`0x82`) | `readDeviceInfo` | none | **Verified on hardware** |
 | 133 (`0x85`) | `setLedEffect` | type, index | known; not exposed in FLighter 1.0 |
-| 134 (`0x86`) | `setSectionLED` | groups of `[start, R, G, B, end]` | known; groups limited by firmware |
-| 135 (`0x87`) | `setBrightness` | 0..100 | known |
-| 137 (`0x89`) | `setAutoOff` | two bytes | low priority; verify |
+| 134 (`0x86`) | `setSectionLED` | groups of `[start, R, G, B, end]` | **Verified on hardware** (whole-strip colours and black) |
+| 135 (`0x87`) | `setBrightness` | 0..100 | **Verified on hardware** (5%, 20%) |
+| 137 (`0x89`) | `setAutoOff` | two bytes | low priority; unverified |
 | 138 (`0x8A`) | `setDynamicSpeed` | 5..100 | known; built-in effects only |
 | 139 (`0x8B`) | `setSoundSensitivity` | 5..100 | built-in microphone only |
-| 145 (`0x91`) | `setExternalAudio` | 16-bit value | unverified |
-| 151 (`0x97`) | `turnOffLight` | none | unverified framing; black-section fallback exists |
-| 152 (`0x98`) | `setComputerRhythm` | type, level 0..100 | unverified payload layout |
+| 145 (`0x91`) | `setExternalAudio` | 16-bit value | unverified; not used by FLighter |
+| 151 (`0x97`) | `turnOffLight` | none | **Verified on hardware** (acknowledgement valid) |
+| 152 (`0x98`) | `setComputerRhythm` | type, level 0..100 | unverified; FLighter renders audio PC-side |
 
-`readDeviceInfo` response fields from independent notes: device id at frame offsets 5..=7, configured display size at 8, LED count at 11, UUID at 12..=19, firmware major/minor/patch at 21..=23. Parsers must reject impossible lengths and preserve raw bytes for diagnostics.
+`readDeviceInfo` response fields from independent notes (verified against the real response): device id at frame offsets 5..=7, configured display size at 8, LED count at 11, UUID at 12..=19, firmware major/minor/patch at 21..=23.
 
-## Known conflicts to resolve on hardware
+## Hardware verification results (2026-12-30, model 000603, firmware 1.9.4)
 
-1. **SC payload encoding.** One independent Rust implementation documents RGB triplets, one per LED, in an SC frame. Other independent implementations and static vendor code describe five-byte section-like groups (`[start, R, G, B, end]`) or a compressed representation for screen sync. FLighter implements frame construction separately from payload encoding so the verified layout can be selected without touching transport code.
-2. **Sync entry handshake.** Vendor code has an action-13 sync-status path plus action-128 streaming. Whether the device requires action 13 before stream frames on firmware 1.9.4 is unverified.
-3. **Computer-audio path.** The vendor bundle uses a computer-rhythm action (`0x98`) with a compatibility gate, while other implementations describe external-audio action `0x91`. FLighter will prefer PC-side rendering of LED colours using the confirmed stream command and treat device-side audio commands as optional optimization only after verification.
-4. **Section limit.** Independent reports cite limits between about 32 and 48 colour sections per frame before visual artifacts. The safe default is 32; the real limit is measured per firmware.
-5. **Send rate.** Reports warn that driving faster than the controller can consume causes mixed/incorrect colours. FLighter defaults to 30 frames per second with latest-frame-wins and only raises the rate after a controlled sweep on the target unit.
-6. **Status report `0xF1`.** The vendor parses a status byte for sync state. Its exact semantics, cadence and reliability need confirmation; the UI must not equate "no status within 500 ms" with "sync failed".
+- **Device info:** a real response reported model `000603`, screen size 27, **63 LEDs**, firmware `1.9.4` and a UUID matching the vendor configuration. The frame ends with `0x00` rather than the arithmetic checksum (see HID transport above).
+- **Static colour / brightness / off:** RB `0x86` with `[1, R, G, B, 0xFE]` lights the whole strip; `0x87` changes brightness; `0x97` four times (20 ms apart) followed by a black `0x86` frame leaves the strip dark. Visual checks were done via a phone camera at 5–20% brightness.
+- **Screen sync (resolved encoding conflict):** the device accepts **SC frames** (`S C size_be16 id 0x80 payload checksum`) whose payload is **five-byte section groups** `[start, R, G, B, end]`. Uniform one-section frames and multi-section frames from the live daemon were verified; 15 fps probe streaming and 30 fps live streaming produced visible colour updates. Recommended default: `SyncEncoding::Sections`, 30 fps, ≤32 sections.
+- **Rejected screen-sync payload variants on this firmware:** SC frame `0x80` with per-LED RGB triplets; RB frame `0x80` with five-byte sections; RB frame `0x80` with four zero prefix bytes + RGB triplets. These either left the strip dark or produced a steady red fallback, never the requested colours.
+- **Sync entry handshake:** none required for SC-section streaming (no `0x0D` or `0x02` command was sent).
+- **Section limit:** 32 remains the conservative default; a dedicated sweep of section counts per frame is still pending.
+- **Send rate:** 15 fps (probe) and 30 fps (live daemon) verified visually; the upper safe rate / visual-artifact sweep is still pending. Keep 30 fps as the default.
+- **Status report `0xF1`:** the vendor bundle parses input RB frames with action byte 4 = `0xF1` and reads byte 6 as a boolean sync status. No unsolicited input reports were observed during our streaming probes (`rx_reports = 0`); trigger, cadence and reliability remain unverified. FLighter does not depend on `0xF1`.
+- **Audio:** FLighter captures audio on the PC and streams section colour frames. WASAPI loopback was verified on hardware (silence flag `audio_no_signal` true/false, sweep tone produced changing LED colours). Device-side audio actions `0x91`/`0x98` were not used.
 
 ## Reference test vectors
 
@@ -84,13 +86,14 @@ All values assume message id 2:
 | whole strip black via sections | `52 42 0B 02 86 01 00 00 00 FE 26` |
 | read device info | `52 42 06 02 82 1E` |
 | SC frame, action 128, payload of ten `0x01` bytes | `53 43 00 11 02 80 01 01 01 01 01 01 01 01 01 01 33` |
+| real 1.9.4 `readDeviceInfo` response (observed; trailing byte `0x00`) | `52 42 19 02 82 00 06 03 1B 01 00 3F CD AB 4A 60 2D BD 44 C9 E5 01 09 04 00` |
 
-These vectors are covered by unit tests in `crates/flighter-core/src/protocol.rs`.
+These vectors are covered by unit tests in `crates/flighter-core/src/protocol.rs`; the real 1.9.4 response is accepted by the parser.
 
 ## Safety rules for live probing
 
 - Only the device owner thread writes; all writes are serialized.
-- Automated tests never open HID. `flighterctl` requires an explicit hardware flag and defaults to a low-brightness, auto-off test profile.
+- Automated tests never open HID. Live probing goes through `flighterctl probe ... --allow-hardware`: explicit flag required, refuses while a competing lighting app is running, caps brightness at 10%, holds static colours ≤15 s and streams ≤30 s, and always ends with the off sequence.
 - Never write brightness above the requested test cap during protocol probing; never send unknown command bytes while other lighting software is running.
 - On any timeout, stale state or unexpected response, enter the bounded-retry path and surface the last raw exchange in local diagnostics.
 
@@ -100,3 +103,4 @@ These vectors are covered by unit tests in `crates/flighter-core/src/protocol.rs
 - Local static inspection of the shipped vendor bundle action/frame builders (no code copied); see docs/REVERSE_ENGINEERING.md.
 - dx-light-java and LightControl published hardware notes (MIT): capture/downscale, power limiting and section/rate limits.
 - HyperHDR issue #1470 and its protocol comment.
+- Direct hardware measurements on the target unit (2026-12-30, firmware 1.9.4).

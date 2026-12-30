@@ -1,5 +1,7 @@
 //! Command-line control and diagnostics for a running FLighter daemon.
 
+mod probe;
+
 use std::process::ExitCode;
 
 use flighter_core::color::Rgb;
@@ -10,7 +12,7 @@ use flighter_win::ipc::PipeClient;
 
 fn usage() -> ! {
     eprintln!(
-        "flighterctl {}\n\nUSAGE:\n    flighterctl state [--json]\n    flighterctl config\n    flighterctl apply-config <file.json>\n    flighterctl mode <screen|audio|static|off>\n    flighterctl power <on|off>\n    flighterctl brightness <0-100>\n    flighterctl color <#RRGGBB>\n    flighterctl doctor          (read-only local diagnostics, no daemon needed)",
+        "flighterctl {}\n\nUSAGE:\n    flighterctl state [--json]\n    flighterctl config\n    flighterctl apply-config <file.json>\n    flighterctl mode <screen|audio|static|off>\n    flighterctl power <on|off>\n    flighterctl brightness <0-100>\n    flighterctl color <#RRGGBB>\n    flighterctl doctor          (read-only local diagnostics, no daemon needed)\n    flighterctl probe <info|off|brightness|static|stream|listen> --allow-hardware [options]\n                                (exclusive real HID probe: low brightness, bounded, auto-off; see probe --help)\n    flighterctl autostart <on|off>  (per-user logon task for the sibling flighter-daemon.exe)",
         env!("CARGO_PKG_VERSION")
     );
     std::process::exit(2);
@@ -118,6 +120,45 @@ fn main() -> ExitCode {
     let Some(command) = args.first().map(String::as_str) else {
         usage();
     };
+    if command == "autostart" {
+        let Some(value) = args.get(1).map(String::as_str) else {
+            usage();
+        };
+        let enabled = match value {
+            "on" => true,
+            "off" => false,
+            _ => usage(),
+        };
+        let daemon = std::env::current_exe()
+            .ok()
+            .and_then(|path| path.parent().map(|dir| dir.join("flighter-daemon.exe")));
+        let Some(daemon) = daemon else {
+            eprintln!("cannot locate sibling flighter-daemon.exe");
+            return ExitCode::from(1);
+        };
+        return match flighter_win::autostart::set_enabled(enabled, &daemon) {
+            Ok(()) => {
+                match flighter_win::autostart::is_enabled() {
+                    Ok(actual) => println!("autostart on={enabled} actual={actual}"),
+                    Err(error) => println!("autostart on={enabled} (query failed: {error})"),
+                }
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("error: {error}");
+                ExitCode::from(1)
+            }
+        };
+    }
+    if command == "probe" {
+        return match probe::run(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("error: {error}");
+                ExitCode::from(1)
+            }
+        };
+    }
     if command == "doctor" {
         // Read-only local check: no daemon required, nothing is opened or changed.
         let competing = flighter_win::conflict::detect_competing_processes();

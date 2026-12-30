@@ -15,13 +15,16 @@ use crate::schedule::ScheduleRule;
 
 pub const CURRENT_SCHEMA_VERSION: u32 = 1;
 
-/// How screen-sync colours are packed into SC frames. The verified choice is
-/// selected by the device layer after hardware probing.
+/// How screen-sync colours are packed into SC frames.
+///
+/// Hardware probing on firmware 1.9.4 (model 000603, 63 LEDs) confirmed that
+/// the controller accepts SC frames with five-byte section groups
+/// (`[start, R, G, B, end]`). Per-LED RGB payloads were rejected by the device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum SyncEncoding {
-    #[default]
     PerLedRgb,
+    #[default]
     Sections,
 }
 
@@ -63,7 +66,7 @@ impl Default for CaptureConfig {
         Self {
             display_id: None,
             target_fps: 30,
-            sync_encoding: SyncEncoding::PerLedRgb,
+            sync_encoding: SyncEncoding::Sections,
             max_sections: 32,
             ignore_black_bars: true,
             hdr: HdrMode::Auto,
@@ -322,7 +325,7 @@ mod tests {
         assert_eq!(config.audio.palette, 2);
         assert_eq!(config.audio.source, AudioSourceKind::SystemOutput);
         assert_eq!(config.capture.target_fps, 45);
-        assert_eq!(config.capture.sync_encoding, SyncEncoding::PerLedRgb);
+        assert_eq!(config.capture.sync_encoding, SyncEncoding::Sections);
         assert_eq!(config.capture.max_sections, 32);
         assert!(config.color.power_limit);
     }

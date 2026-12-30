@@ -288,17 +288,48 @@ impl<T: Transport> DeviceSession<T> {
         first_error.map_or(Ok(()), Err)
     }
 
-    /// Send readDeviceInfo and parse the first valid response report.
+    /// Send readDeviceInfo and wait for the matching response frame.
+    ///
+    /// Input reports may include unrelated status frames; only a checksum-valid
+    /// (or zero-trailing-byte firmware 1.9.4) RB frame with our request id and
+    /// the readDeviceInfo action is accepted.
     pub fn read_device_info(&mut self, timeout_ms: u64) -> Result<DeviceInfo, DeviceError> {
         let id = self.ids.take_next();
         let request = protocol::read_device_info_frame(id)?;
         self.send_frame(&request)?;
-        let raw = self
-            .transport
-            .read_report(timeout_ms)?
-            .ok_or(DeviceError::Timeout)?;
-        let frame = extract_rb_frame(&raw).ok_or(DeviceError::EmptyInput)?;
-        protocol::parse_device_info(&frame).ok_or(DeviceError::BadResponse)
+        let deadline = std::time::Instant::now() + Duration::from_millis(timeout_ms);
+        let mut saw_report = false;
+        loop {
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            if remaining.is_zero() {
+                return Err(if saw_report {
+                    DeviceError::BadResponse
+                } else {
+                    DeviceError::Timeout
+                });
+            }
+            let wait = u64::try_from(remaining.as_millis())
+                .unwrap_or(timeout_ms)
+                .max(1);
+            let Some(raw) = self.transport.read_report(wait)? else {
+                if std::time::Instant::now() >= deadline {
+                    return Err(if saw_report {
+                        DeviceError::BadResponse
+                    } else {
+                        DeviceError::Timeout
+                    });
+                }
+                continue;
+            };
+            saw_report = true;
+            let Some(frame) = extract_rb_frame(&raw) else {
+                continue;
+            };
+            if frame.len() >= 5 && frame[3] == id && frame[4] == protocol::action::READ_DEVICE_INFO
+            {
+                return protocol::parse_device_info(&frame).ok_or(DeviceError::BadResponse);
+            }
+        }
     }
 
     /// Send a known static colour as one whole-strip section frame.
@@ -382,7 +413,11 @@ mod tests {
         assert_eq!(frame[6..9], [255, 0, 0]);
         assert_eq!(stored[0][0], 0);
         assert_eq!(&stored[0][1..3], b"SC");
-        assert!(stored.iter().all(|report| report.len() == 64));
+        assert!(
+            stored
+                .iter()
+                .all(|report| report.len() == protocol::REPORT_LEN)
+        );
     }
 
     #[test]

@@ -1260,6 +1260,7 @@ name = "flighterctl"
 version = "0.1.0"
 dependencies = [
  "flighter-core",
+ "flighter-device",
  "flighter-win",
  "serde_json",
 ]
