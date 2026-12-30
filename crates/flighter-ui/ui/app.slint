@@ -33,6 +33,7 @@ component LightSlider inherits Rectangle {
     in property <string> label: "";
     callback changed(float);
     callback released(float);
+    forward-focus: key-focus;
 
     accessible-role: slider;
     accessible-label: root.label;
@@ -113,10 +114,63 @@ component LightSlider inherits Rectangle {
             root.set-from-x(ta.mouse-x);
             root.pressed-value = root.value;
             root.dragging = true;
+            key-focus.focus();
         }
         moved => {
             if (!root.dragging) { return; }
             root.set-value(root.pressed-value + (ta.mouse-x - ta.pressed-x) * (root.max - root.min) / (root.width - 20px));
+        }
+    }
+    if key-focus.has-focus : Rectangle {
+        x: -4px;
+        y: -1px;
+        width: parent.width + 8px;
+        height: parent.height + 2px;
+        border-radius: 10px;
+        border-width: 1.5px;
+        border-color: #FF8A5C;
+    }
+    key-focus := FocusScope {
+        x: 0px;
+        y: 0px;
+        width: 0px;
+        height: 0px;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (!root.enabled) { return reject; }
+            let step = (root.max - root.min) / 100.0;
+            let page = (root.max - root.min) / 10.0;
+            if (event.text == Key.RightArrow || event.text == Key.UpArrow) {
+                root.set-value(root.value + step);
+                root.released(root.value);
+                return accept;
+            }
+            if (event.text == Key.LeftArrow || event.text == Key.DownArrow) {
+                root.set-value(root.value - step);
+                root.released(root.value);
+                return accept;
+            }
+            if (event.text == Key.PageUp) {
+                root.set-value(root.value + page);
+                root.released(root.value);
+                return accept;
+            }
+            if (event.text == Key.PageDown) {
+                root.set-value(root.value - page);
+                root.released(root.value);
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                root.set-value(root.min);
+                root.released(root.value);
+                return accept;
+            }
+            if (event.text == Key.End) {
+                root.set-value(root.max);
+                root.released(root.value);
+                return accept;
+            }
+            return reject;
         }
     }
 }
@@ -125,6 +179,7 @@ component Toggle inherits Rectangle {
     in property <bool> checked: false;
     in property <string> label: "";
     callback toggled(bool);
+    forward-focus: key-focus;
     accessible-role: checkbox;
     accessible-label: root.label;
     accessible-checkable: true;
@@ -134,6 +189,8 @@ component Toggle inherits Rectangle {
     height: 32px;
     border-radius: 16px;
     background: root.checked ? #FF8A5C : #2A2E37;
+    border-width: key-focus.has-focus ? 2px : 0px;
+    border-color: #F7F4EC;
     animate background { duration: 140ms; }
     Rectangle {
         x: root.checked ? parent.width - 26px : 4px;
@@ -145,7 +202,20 @@ component Toggle inherits Rectangle {
         animate x { duration: 140ms; }
     }
     ta := TouchArea {
-        clicked => { root.toggled(!root.checked); }
+        clicked => { key-focus.focus(); root.toggled(!root.checked); }
+    }
+    key-focus := FocusScope {
+        x: 0px;
+        y: 0px;
+        width: 0px;
+        height: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Space || event.text == Key.Return) {
+                root.toggled(!root.checked);
+                return accept;
+            }
+            return reject;
+        }
     }
 }
 
@@ -153,6 +223,7 @@ component ChoiceChip inherits Rectangle {
     in property <string> label;
     in property <bool> active: false;
     callback clicked();
+    forward-focus: key-focus;
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
@@ -160,7 +231,7 @@ component ChoiceChip inherits Rectangle {
     border-radius: 20px;
     background: root.active ? #2A1F19 : (ta.has-hover ? #1B1E24 : #13151A);
     border-width: 1px;
-    border-color: root.active ? #FF8A5C : #242831;
+    border-color: key-focus.has-focus ? #F7F4EC : (root.active ? #FF8A5C : #242831);
     animate background, border-color { duration: 120ms; }
     horizontal-stretch: 1.0;
     Text {
@@ -179,7 +250,17 @@ component ChoiceChip inherits Rectangle {
         border-radius: 2px;
         background: #FF8A5C;
     }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea { clicked => { key-focus.focus(); root.clicked(); } }
+    key-focus := FocusScope {
+        x: 0px;
+        y: 0px;
+        width: 0px;
+        height: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Space || event.text == Key.Return) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
 }
 
 component ChoiceRowView inherits Rectangle {
@@ -187,6 +268,7 @@ component ChoiceRowView inherits Rectangle {
     in property <string> detail;
     in property <bool> active: false;
     callback clicked();
+    forward-focus: key-focus;
     accessible-role: button;
     accessible-label: root.label + "，" + root.detail;
     accessible-action-default => { root.clicked(); }
@@ -194,7 +276,7 @@ component ChoiceRowView inherits Rectangle {
     border-radius: 12px;
     background: root.active ? #1C1A19 : (ta.has-hover ? #181A1F : #121418);
     border-width: 1px;
-    border-color: root.active ? #5A4033 : #20232A;
+    border-color: key-focus.has-focus ? #F7F4EC : (root.active ? #5A4033 : #20232A);
     animate background, border-color { duration: 120ms; }
     Rectangle {
         x: 12px;
@@ -221,7 +303,17 @@ component ChoiceRowView inherits Rectangle {
         Text { text: root.label; color: #E9E6DF; font-size: 13px; overflow: elide; }
         Text { text: root.detail; color: #9AA0AA; font-size: 11px; overflow: elide; }
     }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea { clicked => { key-focus.focus(); root.clicked(); } }
+    key-focus := FocusScope {
+        x: 0px;
+        y: 0px;
+        width: 0px;
+        height: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Space || event.text == Key.Return) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
 }
 
 component ColorDot inherits Rectangle {
@@ -230,6 +322,7 @@ component ColorDot inherits Rectangle {
     in property <bool> active: false;
     in property <string> label: "";
     callback clicked();
+    forward-focus: key-focus;
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
@@ -237,9 +330,19 @@ component ColorDot inherits Rectangle {
     height: 40px;
     border-radius: 20px;
     background: root.swatch;
-    border-width: root.active ? 3px : 1px;
-    border-color: root.active ? root.ring : #30353F;
-    ta := TouchArea { clicked => { root.clicked(); } }
+    border-width: root.active || key-focus.has-focus ? 3px : 1px;
+    border-color: key-focus.has-focus ? #FF8A5C : (root.active ? root.ring : #30353F);
+    ta := TouchArea { clicked => { key-focus.focus(); root.clicked(); } }
+    key-focus := FocusScope {
+        x: 0px;
+        y: 0px;
+        width: 0px;
+        height: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Space || event.text == Key.Return) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
 }
 
 component ModeKey inherits Rectangle {
@@ -248,6 +351,7 @@ component ModeKey inherits Rectangle {
     in property <int> kind: 0;
     in property <bool> active: false;
     callback pressed();
+    forward-focus: key-focus;
     accessible-role: button;
     accessible-label: root.title + "，" + root.hint;
     accessible-action-default => { root.pressed(); }
@@ -256,7 +360,7 @@ component ModeKey inherits Rectangle {
     border-radius: 18px;
     background: ta.pressed ? #202329 : (ta.has-hover ? #181B20 : (root.active ? #1A1C21 : #111318));
     border-width: 1px;
-    border-color: root.active ? #8A4E36 : #1F2228;
+    border-color: key-focus.has-focus ? #F7F4EC : (root.active ? #8A4E36 : #1F2228);
     animate background, border-color { duration: 140ms; }
     VerticalLayout {
         x: 18px;
@@ -334,7 +438,17 @@ component ModeKey inherits Rectangle {
     }
     ta := TouchArea {
         mouse-cursor: pointer;
-        clicked => { root.pressed(); }
+        clicked => { key-focus.focus(); root.pressed(); }
+    }
+    key-focus := FocusScope {
+        x: 0px;
+        y: 0px;
+        width: 0px;
+        height: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Space || event.text == Key.Return) { root.pressed(); return accept; }
+            return reject;
+        }
     }
 }
 
@@ -700,10 +814,23 @@ export component MainWindow inherits Window {
             border-radius: 20px;
             background: settings-touch.pressed ? #282C34 : (settings-touch.has-hover ? #1E2127 : #15171C);
             border-width: 1px;
-            border-color: #252931;
+            border-color: settings-focus.has-focus ? #F7F4EC : #252931;
             animate background { duration: 120ms; }
             Text { text: root.show-settings ? "收起" : "设置"; color: #ECE8E0; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
-            settings-touch := TouchArea { mouse-cursor: pointer; clicked => { root.show-settings = !root.show-settings; } }
+            settings-touch := TouchArea { mouse-cursor: pointer; clicked => { settings-focus.focus(); root.show-settings = !root.show-settings; } }
+            settings-focus := FocusScope {
+                x: 0px;
+                y: 0px;
+                width: 0px;
+                height: 0px;
+                key-pressed(event) => {
+                    if (event.text == Key.Space || event.text == Key.Return) {
+                        root.show-settings = !root.show-settings;
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
         }
     }
 
@@ -834,7 +961,7 @@ export component MainWindow inherits Window {
         clip: true;
         animate x { duration: 180ms; easing: ease-out; }
 
-        VerticalLayout {
+        if root.show-settings : VerticalLayout {
             x: 22px;
             y: 20px;
             width: parent.width - 44px;
@@ -854,9 +981,22 @@ export component MainWindow inherits Window {
                     border-radius: 20px;
                     background: close-touch.pressed ? #282C34 : #171A1F;
                     border-width: 1px;
-                    border-color: #262A32;
+                    border-color: close-focus.has-focus ? #F7F4EC : #262A32;
                     Text { text: "完成"; color: #D5D1C9; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
                     close-touch := TouchArea { mouse-cursor: pointer; clicked => { root.show-settings = false; } }
+                    close-focus := FocusScope {
+                        x: 0px;
+                        y: 0px;
+                        width: 0px;
+                        height: 0px;
+                        key-pressed(event) => {
+                            if (event.text == Key.Space || event.text == Key.Return) {
+                                root.show-settings = false;
+                                return accept;
+                            }
+                            return reject;
+                        }
+                    }
                 }
             }
             HorizontalLayout {
@@ -1092,8 +1232,20 @@ export component MainWindow inherits Window {
                                 height: 30px;
                                 border-radius: 9px;
                                 background: minus-touch.pressed ? #2B3039 : #1A1D23;
+                                border-width: minus-focus.has-focus ? 1.5px : 0px;
+                                border-color: #FF8A5C;
                                 Text { text: "-15"; color: #D6D2CA; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
-                                minus-touch := TouchArea { clicked => { root.schedule-shift(row.index, -15); } }
+                                minus-touch := TouchArea { clicked => { minus-focus.focus(); root.schedule-shift(row.index, -15); } }
+                                minus-focus := FocusScope {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: 0px;
+                                    height: 0px;
+                                    key-pressed(event) => {
+                                        if (event.text == Key.Space || event.text == Key.Return) { root.schedule-shift(row.index, -15); return accept; }
+                                        return reject;
+                                    }
+                                }
                             }
                             Rectangle {
                                 x: parent.width - 90px;
@@ -1102,8 +1254,20 @@ export component MainWindow inherits Window {
                                 height: 30px;
                                 border-radius: 9px;
                                 background: plus-touch.pressed ? #2B3039 : #1A1D23;
+                                border-width: plus-focus.has-focus ? 1.5px : 0px;
+                                border-color: #FF8A5C;
                                 Text { text: "+15"; color: #D6D2CA; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
-                                plus-touch := TouchArea { clicked => { root.schedule-shift(row.index, 15); } }
+                                plus-touch := TouchArea { clicked => { plus-focus.focus(); root.schedule-shift(row.index, 15); } }
+                                plus-focus := FocusScope {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: 0px;
+                                    height: 0px;
+                                    key-pressed(event) => {
+                                        if (event.text == Key.Space || event.text == Key.Return) { root.schedule-shift(row.index, 15); return accept; }
+                                        return reject;
+                                    }
+                                }
                             }
                             Rectangle {
                                 x: parent.width - 50px;
@@ -1112,8 +1276,20 @@ export component MainWindow inherits Window {
                                 height: 30px;
                                 border-radius: 9px;
                                 background: remove-touch.pressed ? #3A2424 : #1A1D23;
+                                border-width: remove-focus.has-focus ? 1.5px : 0px;
+                                border-color: #FF8A5C;
                                 Text { text: "×"; color: #C7A3A0; font-size: 16px; horizontal-alignment: center; vertical-alignment: center; }
-                                remove-touch := TouchArea { clicked => { root.schedule-remove(row.index); } }
+                                remove-touch := TouchArea { clicked => { remove-focus.focus(); root.schedule-remove(row.index); } }
+                                remove-focus := FocusScope {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: 0px;
+                                    height: 0px;
+                                    key-pressed(event) => {
+                                        if (event.text == Key.Space || event.text == Key.Return) { root.schedule-remove(row.index); return accept; }
+                                        return reject;
+                                    }
+                                }
                             }
                         }
                         HorizontalLayout {
