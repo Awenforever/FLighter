@@ -91,6 +91,7 @@ fn configured_language() -> flighter_core::config::UiLanguage {
 
 fn main() {
     let window = MainWindow::new().expect("create FLighter window");
+    window.set_app_version(env!("CARGO_PKG_VERSION").into());
     i18n::apply(configured_language());
     bridge::wire_callbacks(&window, send_and_apply);
 
