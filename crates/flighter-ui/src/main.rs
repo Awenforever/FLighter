@@ -194,3 +194,123 @@ fn mode_from_i32(index: i32) -> Mode {
         _ => Mode::Off,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    /// Extract every `@tr("...")` message id from the Slint source, unescaping
+    /// backslash escapes the same way the .po file stores them.
+    fn slint_msgids(source: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut rest = source;
+        while let Some(start) = rest.find("@tr(\"") {
+            let mut chars = rest[start + 5..].chars();
+            let mut raw = String::new();
+            let mut escaped = false;
+            for ch in chars.by_ref() {
+                if escaped {
+                    raw.push('\\');
+                    raw.push(ch);
+                    escaped = false;
+                } else if ch == '\\' {
+                    escaped = true;
+                } else if ch == '"' {
+                    break;
+                } else {
+                    raw.push(ch);
+                }
+            }
+            out.push(raw);
+            rest = &rest[start + 5..];
+        }
+        out
+    }
+
+    fn unescape(value: &str) -> String {
+        let mut out = String::new();
+        let mut chars = value.chars();
+        while let Some(ch) = chars.next() {
+            if ch == '\\' {
+                if let Some(next) = chars.next() {
+                    out.push(next);
+                }
+            } else {
+                out.push(ch);
+            }
+        }
+        out
+    }
+
+    fn po_pairs(po: &str) -> Vec<(String, String)> {
+        let mut pairs = Vec::new();
+        let mut current: Option<String> = None;
+        for line in po.lines() {
+            let line = line.trim();
+            if let Some(rest) = line.strip_prefix("msgid \"") {
+                if let Some(value) = rest.strip_suffix('"') {
+                    current = if value.is_empty() {
+                        None
+                    } else {
+                        Some(unescape(value))
+                    };
+                }
+            } else if let Some(rest) = line.strip_prefix("msgstr \"")
+                && let Some(value) = rest.strip_suffix('"')
+                && let Some(id) = current.take()
+            {
+                pairs.push((id, unescape(value)));
+            }
+        }
+        pairs
+    }
+
+    fn placeholders(text: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut rest = text;
+        while let Some(start) = rest.find('{') {
+            let after = &rest[start + 1..];
+            if let Some(end) = after.find('}') {
+                out.push(after[..end].to_string());
+                rest = &after[end + 1..];
+            } else {
+                break;
+            }
+        }
+        out.sort();
+        out
+    }
+
+    #[test]
+    fn every_slint_tr_message_has_an_english_translation() {
+        let slint = include_str!("../ui/app.slint");
+        let po = include_str!("../translations/en_US/LC_MESSAGES/flighter-ui.po");
+        let msgids = slint_msgids(slint);
+        assert!(!msgids.is_empty(), "no @tr strings found in app.slint");
+        let pairs = po_pairs(po);
+        assert!(
+            !pairs.is_empty(),
+            "no translations parsed from the en_US catalog"
+        );
+        let mut missing = Vec::new();
+        let mut bad_placeholders = Vec::new();
+        for id in &msgids {
+            match pairs.iter().find(|(source, _)| source == id) {
+                Some((_, translated)) => {
+                    if placeholders(id) != placeholders(translated) {
+                        bad_placeholders.push(format!("{id} -> {translated}"));
+                    }
+                }
+                None => missing.push(id.clone()),
+            }
+        }
+        missing.sort();
+        missing.dedup();
+        assert!(
+            missing.is_empty(),
+            "@tr messages without en_US translations: {missing:?}"
+        );
+        assert!(
+            bad_placeholders.is_empty(),
+            "English translations changed the format placeholders: {bad_placeholders:?}"
+        );
+    }
+}
