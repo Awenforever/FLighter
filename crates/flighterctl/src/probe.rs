@@ -36,6 +36,8 @@ Commands (real HID; exclusive, low-brightness, bounded, auto-off):\n\
                                          set low brightness, static colour, hold, off\n\
   stream <rb-rgb|sc-rgb|sc-sections> [--brightness N] [--seconds N] [--fps N] [--handshake none|0d]\n\
                                          cycle red/green/blue stream frames, then off\n\
+  sections <count> [--brightness N] [--hold-ms N]\n\
+                                         alternating red/blue SC section pattern (1..=49), hold, off\n\
   sync-once <#RRGGBB> [--brightness N] [--hold-ms N]\n                                         send one RB action-0x80 frame, hold, off\n  listen [--ms N]                        read input reports without writing\n\n\
 Safety: refuses without --allow-hardware; refuses while DX Light/Quiklight runs;\n\
 brightness <= 10, hold <= 15 s, stream <= 30 s, fps <= 60; always ends off.\n"
@@ -77,6 +79,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         "static" => cmd_static(&mut transport, &mut ids, args),
         "sync-once" => cmd_sync_once(&mut transport, &mut ids, args),
         "stream" => cmd_stream(&mut transport, &mut ids, args),
+        "sections" => cmd_sections(&mut transport, &mut ids, args),
         "listen" => cmd_listen(&mut transport, args),
         other => Err(format!("unknown probe command: {other}\n{}", help())),
     }
@@ -473,6 +476,100 @@ fn build_stream_frame(mode: &str, id: u8, colors: &[Rgb]) -> Result<Vec<u8>, Str
     }
 }
 
+fn frame_interval(fps: u32) -> Duration {
+    Duration::from_nanos((1_000_000_000_u64 / u64::from(fps)).max(1))
+}
+
+/// Partition the strip into `count` contiguous sections, alternating red/blue.
+/// Count 1 keeps the known-good whole-strip LED_END marker.
+fn build_section_pattern(led_count: usize, count: usize) -> Result<Vec<protocol::Section>, String> {
+    if led_count == 0 {
+        return Err("device reported zero LEDs".into());
+    }
+    if count == 0 || count > protocol::MAX_SECTIONS {
+        return Err(format!(
+            "section count must be 1..={}, got {count}",
+            protocol::MAX_SECTIONS
+        ));
+    }
+    if count > led_count {
+        return Err(format!(
+            "section count {count} exceeds device LED count {led_count}"
+        ));
+    }
+    let red = Rgb::new(255, 0, 0);
+    let blue = Rgb::new(0, 0, 255);
+    if count == 1 {
+        return Ok(vec![protocol::Section {
+            start: 1,
+            end: protocol::LED_END,
+            color: red,
+        }]);
+    }
+    let mut sections = Vec::with_capacity(count);
+    for index in 0..count {
+        let start = 1 + index * led_count / count;
+        let end = (index + 1) * led_count / count;
+        let start = u8::try_from(start).map_err(|_| "section start exceeds 255".to_string())?;
+        let end = u8::try_from(end).map_err(|_| "section end exceeds 255".to_string())?;
+        sections.push(protocol::Section {
+            start,
+            end,
+            color: if index % 2 == 0 { red } else { blue },
+        });
+    }
+    Ok(sections)
+}
+
+fn cmd_sections(
+    transport: &mut WindowsHidTransport,
+    ids: &mut MessageIds,
+    args: &[String],
+) -> Result<(), String> {
+    let Some(value) = args.get(1) else {
+        return Err(format!(
+            "probe sections needs a section count 1..={}",
+            protocol::MAX_SECTIONS
+        ));
+    };
+    if value.starts_with("--") {
+        return Err("probe sections needs a count before the options".into());
+    }
+    let count = value
+        .parse::<usize>()
+        .map_err(|error| format!("invalid section count: {error}"))?;
+    let brightness = probe_brightness(args)?;
+    let hold_ms = u64_option(args, "--hold-ms", 3_000)?;
+    if hold_ms == 0 || hold_ms > PROBE_MAX_HOLD_MS {
+        return Err(format!(
+            "hold duration must be 1..={PROBE_MAX_HOLD_MS} ms, got {hold_ms}"
+        ));
+    }
+    let info = read_info(transport, ids)?;
+    let led_count = usize::from(info.led_count).clamp(1, 100);
+    let sections = build_section_pattern(led_count, count)?;
+    send_brightness(transport, ids, brightness)?;
+    let result = (|| -> Result<(), String> {
+        let id = ids.take_next();
+        let frame =
+            protocol::sc_sections_frame(id, &sections).map_err(|error| error.to_string())?;
+        println!(
+            "TX sections count={count} leds={led_count} at brightness {brightness}% (hold {hold_ms} ms) id={id} ({} bytes): {}",
+            frame.len(),
+            hex(&frame)
+        );
+        write_reports(transport, &frame)?;
+        thread::sleep(Duration::from_millis(hold_ms));
+        Ok(())
+    })();
+    let off = send_off_sequence(transport, ids);
+    drain_brief(transport, 250);
+    result?;
+    off?;
+    println!("sections probe finished; lights off");
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn stream_loop(
     transport: &mut WindowsHidTransport,
@@ -486,10 +583,8 @@ fn stream_loop(
 ) -> Result<(), String> {
     let start = Instant::now();
     let total = Duration::from_millis(duration_ms);
-    let interval = Duration::from_millis((1_000 / u64::from(fps)).max(1));
+    let interval = frame_interval(fps);
     let mut frames = 0_u32;
-    let mut rx_reports = 0_u32;
-    let mut rx_status = 0_u32;
     let mut first = true;
     while start.elapsed() < total {
         let phase =
@@ -512,9 +607,6 @@ fn stream_loop(
         }
         write_reports(transport, &frame)?;
         frames += 1;
-        // Streaming is write-only on the wire; do not issue/cancel input reads
-        // between frames while probing.
-        let _ = (&mut rx_reports, &mut rx_status);
         let next_at = start + interval * frames;
         let now = Instant::now();
         if next_at > now {
@@ -524,9 +616,15 @@ fn stream_loop(
             }
         }
     }
+    let elapsed = start.elapsed();
+    let elapsed_ms = elapsed.as_millis();
+    let achieved = if elapsed_ms == 0 {
+        0.0
+    } else {
+        f64::from(frames) * 1_000.0 / elapsed_ms as f64
+    };
     println!(
-        "stream sent {frames} frames in {} ms (<= {fps} fps); rx_reports={rx_reports} status_0xF1={rx_status}",
-        start.elapsed().as_millis()
+        "stream sent {frames} frames in {elapsed_ms} ms (target <= {fps} fps, achieved {achieved:.1} fps); input polling=off (use listen)"
     );
     Ok(())
 }
@@ -703,5 +801,38 @@ mod tests {
         assert_eq!(parsed.len(), 8);
         assert_eq!(parsed[4], 0xF1);
         assert_eq!(parsed[6], 1);
+    }
+
+    #[test]
+    fn frame_interval_keeps_fractional_milliseconds() {
+        assert_eq!(frame_interval(60), Duration::from_nanos(16_666_666));
+        assert_eq!(frame_interval(30), Duration::from_nanos(33_333_333));
+        let frames_per_second = 1_000_000_000_u64 / frame_interval(60).as_nanos() as u64;
+        assert_eq!(frames_per_second, 60);
+    }
+
+    #[test]
+    fn section_pattern_covers_strip_and_validates() {
+        let sections = build_section_pattern(63, 49).unwrap();
+        assert_eq!(sections.len(), 49);
+        assert_eq!(sections[0].start, 1);
+        assert_eq!(sections.last().unwrap().end, 63);
+        for pair in sections.windows(2) {
+            assert_eq!(pair[0].end + 1, pair[1].start);
+        }
+        assert!(sections.iter().all(|section| section.start <= section.end));
+        assert_eq!(sections[0].color, Rgb::new(255, 0, 0));
+        assert_eq!(sections[1].color, Rgb::new(0, 0, 255));
+        let frame = protocol::sc_sections_frame(9, &sections).unwrap();
+        assert_eq!(&frame[..2], b"SC");
+        assert_eq!(frame[5], protocol::action::SET_SYNC_SCREEN);
+        assert!(protocol::verify_checksum(&frame));
+        let whole = build_section_pattern(63, 1).unwrap();
+        assert_eq!(whole.len(), 1);
+        assert_eq!(whole[0].end, protocol::LED_END);
+        assert!(build_section_pattern(63, 0).is_err());
+        assert!(build_section_pattern(63, 50).is_err());
+        assert!(build_section_pattern(10, 11).is_err());
+        assert!(build_section_pattern(0, 1).is_err());
     }
 }
