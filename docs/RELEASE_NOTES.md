@@ -27,7 +27,7 @@
 
 ## Verification at time of writing
 
-See [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md) for the live table. Verified so far includes: unit tests (109), fmt/clippy, mock acceptance (29 checks with UI), platform-event messages, 60 fps probe pacing, static/brightness/off on the target strip, screen sync (SC sections), WASAPI loopback audio, restart persistence, real clock schedules, autostart mechanism (HKCU Run), tray actions, UIA 35/35, keyboard-only walkthrough 16/16, embedded-icon executables, silent installer install/upgrade/uninstall and a clean-checkout rebuild.
+See [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md) for the live table. Verified so far includes: unit tests (109), fmt/clippy, mock acceptance (29 checks with UI), platform-event messages, 60 fps probe pacing, static/brightness/off on the target strip, screen sync (SC sections), WASAPI loopback audio, restart persistence, real clock schedules, autostart mechanism (HKCU Run), tray actions (including simulated TaskbarCreated re-add), UIA 35/35, keyboard-only walkthrough 16/16, real-device UI flow 17/17, real interactive lock/unlock 10/10, microphone capture on a second host, embedded-icon executables, silent installer install/upgrade/uninstall and a clean-checkout rebuild.
 
 ## Known limitations (1.0.0)
 
@@ -37,7 +37,7 @@ See [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md) for the live table. Verified 
 - **Device scope:** hardware verification targets model 000603, firmware 1.9.4, 63 LEDs. Other models, firmwares, BLE/2.4G dongles, Linux and macOS are out of scope.
 - **0xF1 status frame:** FLighter does not depend on it; trigger and cadence remain unverified.
 - **Installer signing:** the installer is unsigned; a SmartScreen prompt on downloaded copies is expected. Verify `SHA256SUMS.txt`.
-- **Still being verified before release:** 8-hour hardware soak, real reconnect/hot-plug, real interactive lock/unlock and sleep/resume, next-logon autostart, latency and same-content CPU comparison with the vendor application and an open-source implementation, and real screen-reader speech.
+- **Still being verified before release:** 8-hour hardware soak, real reconnect/hot-plug, real sleep/resume, next-logon autostart, latency and same-content CPU comparison with the vendor application and an open-source implementation, and real screen-reader speech.
 
 ## How to roll back to the vendor application
 
