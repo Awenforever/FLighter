@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use crossbeam_channel::{Receiver, Sender, TrySendError};
 use flighter_core::audio::{AudioRenderParams, AudioRenderer};
 use flighter_core::color::{ColorPipeline, LedFrame, LinearRgb, MAX_LEDS, Rgb};
-use flighter_core::config::Config;
+use flighter_core::config::{Config, UiLanguage};
 use flighter_core::ipc::{
     AudioDeviceOption, DeviceSnapshot, DisplayOption, IPC_PROTOCOL_VERSION, Request, Response,
     RuntimeSnapshot, StateSnapshot,
@@ -28,6 +28,16 @@ use flighter_win::hid::WindowsHidTransport;
 use flighter_win::platform::PlatformEvent;
 use flighter_win::storage::ConfigStore;
 use flighter_win::time::local_weekly_instant;
+
+/// Pick a user-facing message in the configured UI language.
+fn localized(config: &Config, zh: impl FnOnce() -> String, en: impl FnOnce() -> String) -> String {
+    let english = match config.ui.language {
+        UiLanguage::EnUs => true,
+        UiLanguage::ZhCn => false,
+        UiLanguage::System => flighter_win::system_language_is_english(),
+    };
+    if english { en() } else { zh() }
+}
 
 /// Events serialized into the engine loop. Command/worker payloads are
 /// transient and bounded by the small channel capacity.
@@ -162,16 +172,26 @@ impl Engine {
         Ok(engine)
     }
 
+    fn msg(&self, zh: impl FnOnce() -> String, en: impl FnOnce() -> String) -> String {
+        localized(&self.config, zh, en)
+    }
+
     fn startup(&mut self) {
         if let Err(error) = self.store.ensure_dirs() {
-            self.runtime.last_error = Some(format!("无法创建数据目录: {error}"));
+            self.runtime.last_error = Some(self.msg(
+                || format!("无法创建数据目录: {error}"),
+                || format!("Cannot create data directory: {error}"),
+            ));
         }
         self.displays = capture::list_displays().unwrap_or_default();
         self.audio_devices = audio::list_audio_devices();
         self.configure_autostart_on_startup();
         if let Err(error) = self.try_connect() {
             self.device.connected = false;
-            self.last_connect_error = Some(format!("灯带未连接: {error}"));
+            self.last_connect_error = Some(self.msg(
+                || format!("灯带未连接: {error}"),
+                || format!("Strip disconnected: {error}"),
+            ));
             self.runtime.last_error = self.last_connect_error.clone();
         }
         self.live_leds = vec![Rgb::BLACK; self.led_count()];
@@ -195,13 +215,19 @@ impl Engine {
                 if actual != desired
                     && let Err(error) = autostart::set_enabled(desired, &exe)
                 {
-                    self.runtime.last_error = Some(format!("同步自启设置失败: {error}"));
+                    self.runtime.last_error = Some(self.msg(
+                        || format!("同步自启设置失败: {error}"),
+                        || format!("Failed to sync autostart setting: {error}"),
+                    ));
                 }
                 self.autostart_enabled = autostart::is_enabled().unwrap_or(desired);
             }
             Err(error) => {
                 self.autostart_enabled = desired;
-                self.runtime.last_error = Some(format!("查询自启任务失败: {error}"));
+                self.runtime.last_error = Some(self.msg(
+                    || format!("查询自启任务失败: {error}"),
+                    || format!("Failed to query autostart setting: {error}"),
+                ));
             }
         }
     }
@@ -230,16 +256,29 @@ impl Engine {
             // read-only process-name snapshot; we refuse, explain and retry.
             let competing = flighter_win::conflict::detect_competing_processes();
             if !competing.is_empty() {
-                return Err(format!(
-                    "检测到厂商灯控应用正在运行（{}）；请先退出它，FLighter 不会与它同时控制灯带",
-                    competing.join("、")
+                return Err(self.msg(
+                    || {
+                        format!(
+                            "检测到厂商灯控应用正在运行（{}）；请先退出它，FLighter 不会与它同时控制灯带",
+                            competing.join("、")
+                        )
+                    },
+                    || {
+                        format!(
+                            "Vendor lighting application is running ({}); exit it first - FLighter will not control the strip alongside it",
+                            competing.join(", ")
+                        )
+                    },
                 ));
             }
             let hid = WindowsHidTransport::open_first().map_err(|error| error.to_string())?;
             let mut session = DeviceSession::new(Box::new(hid) as Box<dyn Transport>);
-            let info = session
-                .read_device_info(700)
-                .map_err(|error| format!("读取设备信息失败: {error}"))?;
+            let info = session.read_device_info(700).map_err(|error| {
+                self.msg(
+                    || format!("读取设备信息失败: {error}"),
+                    || format!("Failed to read device info: {error}"),
+                )
+            })?;
             let snapshot = DeviceSnapshot {
                 connected: true,
                 mock: false,
@@ -255,12 +294,20 @@ impl Engine {
         };
         // Establish a dark baseline before setting the hardware brightness so a
         // previously lit effect cannot flash at full brightness on connect.
-        session
-            .send_off(thread::sleep)
-            .map_err(|error| format!("初始化灯带熄灭失败: {error}"))?;
+        session.send_off(thread::sleep).map_err(|error| {
+            self.msg(
+                || format!("初始化灯带熄灭失败: {error}"),
+                || format!("Failed to turn the strip off during init: {error}"),
+            )
+        })?;
         session
             .send_command(action::SET_BRIGHTNESS, &[100])
-            .map_err(|error| format!("初始化灯带亮度失败: {error}"))?;
+            .map_err(|error| {
+                self.msg(
+                    || format!("初始化灯带亮度失败: {error}"),
+                    || format!("Failed to set initial brightness: {error}"),
+                )
+            })?;
         self.session = Some(session);
         self.device = snapshot;
         self.runtime.last_error = None;
@@ -282,7 +329,10 @@ impl Engine {
         self.runtime.audio_active = false;
         self.runtime.stream_fps = 0.0;
         self.runtime.audio_device = None;
-        self.runtime.last_error = Some(format!("灯带连接中断: {reason}"));
+        self.runtime.last_error = Some(self.msg(
+            || format!("灯带连接中断: {reason}"),
+            || format!("Strip connection lost: {reason}"),
+        ));
         self.revision = self.revision.wrapping_add(1);
         self.update_requested_runtime();
     }
@@ -661,7 +711,10 @@ impl Engine {
             }
             CaptureEvent::Error(error) => {
                 self.runtime.capture_active = false;
-                self.runtime.last_error = Some(format!("同屏采集失败: {error}"));
+                self.runtime.last_error = Some(self.msg(
+                    || format!("同屏采集失败: {error}"),
+                    || format!("Screen capture failed: {error}"),
+                ));
                 self.revision = self.revision.wrapping_add(1);
             }
         }
@@ -712,7 +765,10 @@ impl Engine {
             AudioEvent::Error(error) => {
                 self.runtime.audio_active = false;
                 self.runtime.audio_no_signal = true;
-                self.runtime.last_error = Some(format!("拾音失败: {error}"));
+                self.runtime.last_error = Some(self.msg(
+                    || format!("拾音失败: {error}"),
+                    || format!("Audio capture failed: {error}"),
+                ));
                 self.revision = self.revision.wrapping_add(1);
             }
         }
@@ -808,7 +864,10 @@ impl Engine {
                     self.reconcile_output(true);
                 }
                 Err(error) => {
-                    let message = format!("灯带未连接: {error}");
+                    let message = self.msg(
+                        || format!("灯带未连接: {error}"),
+                        || format!("Strip disconnected: {error}"),
+                    );
                     if self.last_connect_error.as_deref() != Some(message.as_str()) {
                         self.last_connect_error = Some(message.clone());
                         self.runtime.last_error = Some(message);
@@ -893,7 +952,10 @@ impl Engine {
             self.last_device_attempt = None;
             if let Err(error) = self.try_connect() {
                 self.device.connected = false;
-                self.runtime.last_error = Some(format!("唤醒后灯带未连接: {error}"));
+                self.runtime.last_error = Some(self.msg(
+                    || format!("唤醒后灯带未连接: {error}"),
+                    || format!("Strip not connected after wake-up: {error}"),
+                ));
             }
             let _ = self.apply_schedule(true);
             self.reconcile_output(true);
@@ -919,17 +981,26 @@ impl Engine {
             .ok()
             .and_then(|path| path.parent().map(|dir| dir.join("flighter-ui.exe")))
         else {
-            self.runtime.last_error = Some("无法定位 flighter-ui.exe".into());
+            self.runtime.last_error = Some(self.msg(
+                || "无法定位 flighter-ui.exe".into(),
+                || "Cannot locate flighter-ui.exe".into(),
+            ));
             self.revision = self.revision.wrapping_add(1);
             return;
         };
         if !ui.exists() {
-            self.runtime.last_error = Some(format!("找不到界面程序: {}", ui.display()));
+            self.runtime.last_error = Some(self.msg(
+                || format!("找不到界面程序: {}", ui.display()),
+                || format!("UI executable not found: {}", ui.display()),
+            ));
             self.revision = self.revision.wrapping_add(1);
             return;
         }
         if let Err(error) = std::process::Command::new(&ui).spawn() {
-            self.runtime.last_error = Some(format!("启动界面失败: {error}"));
+            self.runtime.last_error = Some(self.msg(
+                || format!("启动界面失败: {error}"),
+                || format!("Failed to launch the UI: {error}"),
+            ));
             self.revision = self.revision.wrapping_add(1);
         }
     }
@@ -960,19 +1031,20 @@ impl Engine {
             Ok(()) => {
                 self.dirty_since = None;
                 self.save_retry_after = None;
-                if self
-                    .runtime
-                    .last_error
-                    .as_deref()
-                    .is_some_and(|message| message.starts_with("配置保存失败"))
-                {
+                if self.runtime.last_error.as_deref().is_some_and(|message| {
+                    message.starts_with("配置保存失败")
+                        || message.starts_with("Failed to save config")
+                }) {
                     self.runtime.last_error = None;
                     self.revision = self.revision.wrapping_add(1);
                 }
             }
             Err(error) => {
                 self.save_retry_after = Some(now + Duration::from_secs(2));
-                let message = format!("配置保存失败: {error}");
+                let message = self.msg(
+                    || format!("配置保存失败: {error}"),
+                    || format!("Failed to save config: {error}"),
+                );
                 if self.runtime.last_error.as_deref() != Some(message.as_str()) {
                     self.runtime.last_error = Some(message);
                     self.revision = self.revision.wrapping_add(1);
@@ -985,8 +1057,9 @@ impl Engine {
         match request {
             Request::Hello { protocol } => {
                 if protocol != IPC_PROTOCOL_VERSION {
-                    Response::error(format!(
-                        "协议版本不匹配: 界面 {protocol}, 后台 {IPC_PROTOCOL_VERSION}"
+                    Response::error(self.msg(
+                        || format!("协议版本不匹配: 界面 {protocol}, 后台 {IPC_PROTOCOL_VERSION}"),
+                        || format!("Protocol version mismatch: UI {protocol}, daemon {IPC_PROTOCOL_VERSION}"),
                     ))
                 } else {
                     self.state_response(None)
@@ -1053,7 +1126,10 @@ impl Engine {
                 Err(error) => {
                     new_config.behavior.autostart = previous_autostart;
                     self.autostart_enabled = previous_autostart_enabled;
-                    notice = Some(format!("自启设置未生效: {error}"));
+                    notice = Some(self.msg(
+                        || format!("自启设置未生效: {error}"),
+                        || format!("Autostart setting did not take effect: {error}"),
+                    ));
                 }
             }
         }
@@ -1214,6 +1290,21 @@ mod tests {
             Response::State { state, .. } => *state,
             Response::Error { message } => panic!("unexpected error response: {message}"),
         }
+    }
+
+    #[test]
+    fn localized_messages_follow_configured_language() {
+        let mut config = Config::default();
+        config.ui.language = UiLanguage::EnUs;
+        assert_eq!(
+            localized(&config, || "中文".into(), || "English".into()),
+            "English"
+        );
+        config.ui.language = UiLanguage::ZhCn;
+        assert_eq!(
+            localized(&config, || "中文".into(), || "English".into()),
+            "中文"
+        );
     }
 
     #[test]

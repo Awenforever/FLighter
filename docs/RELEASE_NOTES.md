@@ -23,7 +23,7 @@
 - Persistent configuration with atomic writes, last-good recovery and debounce; daemon restart restores the desired state.
 - Tray icon and context menu (open UI, brightness submenu 20–100%, screen/audio/static/off/quit); embedded FLighter icon in all executables.
 - Screen-sync frame encoding: SC frames with five-byte section groups; hardware sweep on firmware 1.9.4 rendered 1–48 sections correctly (49 left the strip dark) — `MAX_SECTIONS` is 48, runtime default stays 32 sections at 30 fps.
-- Native UI with full keyboard focus/activation (Tab, Space/Enter, arrows, Home/End) and UIA roles/patterns verified; UI is currently Simplified Chinese.
+- Native UI with full keyboard focus/activation (Tab, Space/Enter, arrows, Home/End) and UIA roles/patterns verified; the UI is bilingual: Simplified Chinese source plus a bundled English (en_US) translation selected in Settings → Behaviour → Interface language (follows the system language by default); daemon error/status messages are localized too.
 
 ## Verification at time of writing
 

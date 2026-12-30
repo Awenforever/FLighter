@@ -9,6 +9,7 @@
 //! race with command callbacks for the pipe and silently drop user actions.
 
 mod bridge;
+mod i18n;
 
 use std::time::Duration;
 
@@ -77,8 +78,20 @@ fn poll_once(weak: &Weak<MainWindow>) {
     }
 }
 
+/// Read the configured UI language from the daemon; falls back to the system
+/// language when the daemon is not reachable at startup.
+fn configured_language() -> flighter_core::config::UiLanguage {
+    if let Ok(client) = PipeClient::connect()
+        && let Ok(Response::State { state, .. }) = client.request(&Request::GetState)
+    {
+        return state.config.ui.language;
+    }
+    flighter_core::config::UiLanguage::System
+}
+
 fn main() {
     let window = MainWindow::new().expect("create FLighter window");
+    i18n::apply(configured_language());
     bridge::wire_callbacks(&window, send_and_apply);
 
     let args: Vec<String> = std::env::args().skip(1).collect();

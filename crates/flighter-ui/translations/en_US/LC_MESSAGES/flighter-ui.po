@@ -1,0 +1,254 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: FLighter\n"
+"Language: en_US\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "{0}，{1}"
+msgstr "{0}, {1}"
+
+msgid "颜色 #FFB46E"
+msgstr "Colour #FFB46E"
+
+msgid "颜色 #FF6A3D"
+msgstr "Colour #FF6A3D"
+
+msgid "颜色 #FFD9A0"
+msgstr "Colour #FFD9A0"
+
+msgid "颜色 #F4F1EA"
+msgstr "Colour #F4F1EA"
+
+msgid "颜色 #5ED6FF"
+msgstr "Colour #5ED6FF"
+
+msgid "颜色 #6C7BFF"
+msgstr "Colour #6C7BFF"
+
+msgid "颜色 #B06CFF"
+msgstr "Colour #B06CFF"
+
+msgid "颜色 #FF5C8A"
+msgstr "Colour #FF5C8A"
+
+msgid "正在连接后台…"
+msgstr "Connecting to daemon…"
+
+msgid "灯光已关闭"
+msgstr "Lights are off"
+
+msgid "从下方选择一种光"
+msgstr "Choose a light below"
+
+msgid "未点亮"
+msgstr "Not lit"
+
+msgid "正在读取设备…"
+msgstr "Reading device…"
+
+msgid "未设置日程"
+msgstr "No schedules"
+
+msgid "收起设置"
+msgstr "Close settings"
+
+msgid "打开设置"
+msgstr "Open settings"
+
+msgid "收起"
+msgstr "Close"
+
+msgid "设置"
+msgstr "Settings"
+
+msgid "同屏"
+msgstr "Screen"
+
+msgid "屏幕边缘取色，实时跟随"
+msgstr "Samples screen edges in real time"
+
+msgid "拾音"
+msgstr "Audio"
+
+msgid "系统声音或麦克风"
+msgstr "System audio or microphone"
+
+msgid "静态"
+msgstr "Static"
+
+msgid "一盏固定的颜色"
+msgstr "One fixed colour"
+
+msgid "关闭"
+msgstr "Off"
+
+msgid "释放灯光，保留偏好"
+msgstr "Release the strip, keep settings"
+
+msgid "亮度"
+msgstr "Brightness"
+
+msgid "完成并收起设置"
+msgstr "Done and close settings"
+
+msgid "完成"
+msgstr "Done"
+
+msgid "画面"
+msgstr "Display"
+
+msgid "布局"
+msgstr "Layout"
+
+msgid "色彩"
+msgstr "Colour"
+
+msgid "行为"
+msgstr "Behaviour"
+
+msgid "日程"
+msgstr "Schedules"
+
+msgid "诊断"
+msgstr "Diagnostics"
+
+msgid "同屏模式从哪块显示器取色，以及输出节奏。"
+msgstr "Which display screen sync samples, and the output cadence."
+
+msgid "刷新节奏"
+msgstr "Refresh rate"
+
+msgid "同屏帧率上限；延迟优先时 30 已足够。"
+msgstr "Screen sync frame-rate cap; 30 is enough when latency matters."
+
+msgid "系统声音走回环采集，麦克风单独授权；静音时律动会自然回落。"
+msgstr "System audio uses loopback capture; microphone needs its own permission; motion settles on silence."
+
+msgid "系统声音"
+msgstr "System audio"
+
+msgid "麦克风"
+msgstr "Microphone"
+
+msgid "频谱"
+msgstr "Spectrum"
+
+msgid "律动"
+msgstr "Pulse"
+
+msgid "流动"
+msgstr "Flow"
+
+msgid "电平"
+msgstr "Meter"
+
+msgid "余烬"
+msgstr "Ember"
+
+msgid "极光"
+msgstr "Aurora"
+
+msgid "潮汐"
+msgstr "Tide"
+
+msgid "烛光"
+msgstr "Candle"
+
+msgid "灵敏度"
+msgstr "Sensitivity"
+
+msgid "轻声音量也能推动灯带，但更容易捕捉到底噪。"
+msgstr "Quiet audio still moves the strip, but picks up more background noise."
+
+msgid "响应时间"
+msgstr "Response time"
+
+msgid "包络跟随的快慢；更慢更柔，更快更利落。"
+msgstr "How fast the envelope follows; slower is softer, faster is snappier."
+
+msgid "左右镜像"
+msgstr "Mirror left/right"
+
+msgid "灯带布局"
+msgstr "Strip layout"
+
+msgid "默认按 17 / 29 / 17 绕屏三边；反向用于灯带倒装。"
+msgstr "Defaults to 17 / 29 / 17 along three sides; reverse is for upside-down mounting."
+
+msgid "反向灯带"
+msgstr "Reverse strip"
+
+msgid "取色深度"
+msgstr "Sample depth"
+
+msgid "从屏幕边缘向内取样的比例。"
+msgstr "How far inward from the screen edge colour is sampled."
+
+msgid "色彩与校准"
+msgstr "Colour & calibration"
+
+msgid "在线性光下混色；静态色、同屏和拾音共用这套校准。"
+msgstr "Blends in linear light; static, screen and audio share this calibration."
+
+msgid "饱和度"
+msgstr "Saturation"
+
+msgid "让色彩更克制，或更浓一些。"
+msgstr "Make colours more restrained or richer."
+
+msgid "伽马"
+msgstr "Gamma"
+
+msgid "1.0 保持线性光响应，>1 更亮，<1 更沉。"
+msgstr "1.0 keeps the linear light response; >1 brighter, <1 deeper."
+
+msgid "平滑"
+msgstr "Smoothing"
+
+msgid "同屏/拾音的线性光时间常数；0 关闭。"
+msgstr "Linear-light time constant for screen/audio; 0 disables."
+
+msgid "功耗上限"
+msgstr "Power limit"
+
+msgid "限制每颗 LED 的 R+G+B ≤ 255，降低功耗与发热。"
+msgstr "Caps each LED at R+G+B ≤ 255 to reduce power and heat."
+
+msgid "行为与启动"
+msgstr "Behaviour & startup"
+
+msgid "自启只在登录后拉起后台，不修改厂商应用。"
+msgstr "Autostart only launches the daemon at logon; the vendor app is untouched."
+
+msgid "登录时自动启动"
+msgstr "Start at logon"
+
+msgid "锁屏时关闭灯光"
+msgstr "Turn off when locked"
+
+msgid "界面语言"
+msgstr "Interface language"
+
+msgid "跟随系统，或手动选择界面语言。"
+msgstr "Follow the system, or pick the interface language."
+
+msgid "跟随系统"
+msgstr "System"
+
+msgid "本地时间按周重复。睡眠或关机错过的边界只应用最近一次结果，不重放旧事件。"
+msgstr "Repeats weekly in local time. Boundaries missed during sleep or power-off apply only the latest result; old events are not replayed."
+
+msgid "+ 添加关闭"
+msgstr "+ Add off"
+
+msgid "+ 添加同屏"
+msgstr "+ Add screen"
+
+msgid "设备与诊断"
+msgstr "Device & diagnostics"
+
+msgid "实际输出状态来自后台引擎；界面只发送明确指令。"
+msgstr "Actual output state comes from the background engine; the UI only sends explicit commands."
