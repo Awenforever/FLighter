@@ -17,8 +17,10 @@ pub const REPORT_LEN: usize = 65;
 pub const MAX_REPORT_PAYLOAD: usize = REPORT_LEN - 1;
 /// Marker for "until the end of the strip" in a section group.
 pub const LED_END: u8 = 0xFE;
-/// Maximum number of five-byte section groups that fit in an RB frame.
-pub const MAX_SECTIONS: usize = 49;
+/// Maximum number of five-byte section groups in one frame. Hardware sweep
+/// on firmware 1.9.4 rendered 48 sections correctly and left the strip dark
+/// at 49 sections; 48 also fits in both RB and SC frames.
+pub const MAX_SECTIONS: usize = 48;
 /// Fallback LED count when a response omits the field.
 pub const DEFAULT_LED_COUNT: u8 = 63;
 

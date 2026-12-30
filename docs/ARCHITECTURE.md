@@ -71,7 +71,7 @@ Hot paths must not allocate per frame. That property is enforced with tests usin
 - Protocol construction lives in `flighter-core::protocol`; payload encoding strategy is separate from transport so unverified SC encoding can be switched after hardware confirmation.
 - Only HID interface 0 on vendor page `0xFF00` is opened. The keyboard-capable interface is never opened. Default builds do not send the vendor auto-URL keyboard command.
 - The device state machine makes entering sync explicit, uses bounded retries and keeps the user-visible desired state separate from the reported actual state. A sync session that stops receiving confirmation or stops producing frames is detected and re-established.
-- Streaming policy: default 30 fps, at most 32 colour sections in compressed mode, full per-LED stream preferred where supported. Send rate and section limit are only raised after per-device verification.
+- Streaming policy: default 30 fps, at most 32 colour sections in compressed mode, full per-LED stream preferred where supported. Send rate and section limit are only raised after per-device verification; firmware 1.9.4 rendered up to 48 sections in a probe sweep (49 left the strip dark), so `MAX_SECTIONS` is 48 while the runtime default stays 32.
 - Reconnect and resume create a fresh device handle, re-read device info, and reapply the current desired mode. The last good frame is retained only to immediately repaint after reconnect.
 - Vendor-app conflict: detect the known DX Light process path/name and refuse silent competition for the HID device; present an explicit takeover flow.
 

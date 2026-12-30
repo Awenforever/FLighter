@@ -37,7 +37,7 @@ Commands (real HID; exclusive, low-brightness, bounded, auto-off):\n\
   stream <rb-rgb|sc-rgb|sc-sections> [--brightness N] [--seconds N] [--fps N] [--handshake none|0d]\n\
                                          cycle red/green/blue stream frames, then off\n\
   sections <count> [--brightness N] [--hold-ms N]\n\
-                                         alternating red/blue SC section pattern (1..=49), hold, off\n\
+                                         alternating red/blue SC section pattern (1..=48), hold, off\n\
   sync-once <#RRGGBB> [--brightness N] [--hold-ms N]\n                                         send one RB action-0x80 frame, hold, off\n  listen [--ms N]                        read input reports without writing\n\n\
 Safety: refuses without --allow-hardware; refuses while DX Light/Quiklight runs;\n\
 brightness <= 10, hold <= 15 s, stream <= 30 s, fps <= 60; always ends off.\n"
@@ -813,8 +813,8 @@ mod tests {
 
     #[test]
     fn section_pattern_covers_strip_and_validates() {
-        let sections = build_section_pattern(63, 49).unwrap();
-        assert_eq!(sections.len(), 49);
+        let sections = build_section_pattern(63, 48).unwrap();
+        assert_eq!(sections.len(), 48);
         assert_eq!(sections[0].start, 1);
         assert_eq!(sections.last().unwrap().end, 63);
         for pair in sections.windows(2) {
@@ -831,7 +831,7 @@ mod tests {
         assert_eq!(whole.len(), 1);
         assert_eq!(whole[0].end, protocol::LED_END);
         assert!(build_section_pattern(63, 0).is_err());
-        assert!(build_section_pattern(63, 50).is_err());
+        assert!(build_section_pattern(63, 49).is_err());
         assert!(build_section_pattern(10, 11).is_err());
         assert!(build_section_pattern(0, 1).is_err());
     }
