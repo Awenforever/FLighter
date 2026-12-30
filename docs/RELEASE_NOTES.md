@@ -33,7 +33,7 @@ See [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md) for the live table. Verified 
 
 - **HDR:** HDR/high-bit-depth desktops are detected and refused with an explicit message; HDR tone mapping is not implemented (SDR only).
 - **Rotated displays and letterbox/black-bar detection:** not implemented; layout zones are configured manually.
-- **Microphone source:** implemented in code, but could not be verified on the development host because every capture endpoint failed for all applications there (WASAPI 0x8000FFFF, MME error 1). System loopback is verified.
+- **Microphone source:** verified on a second laptop host with a working Intel Smart Sound microphone array (WASAPI capture initialized; a 1 kHz playback tone flipped `audio_no_signal` and moved the lit LED count 0–34 on the mock device). The original development host has no usable capture endpoint for any application (WASAPI 0x8000FFFF, MME error 1); microphone coverage is therefore limited to the second host and a playback tone rather than live voice.
 - **Device scope:** hardware verification targets model 000603, firmware 1.9.4, 63 LEDs. Other models, firmwares, BLE/2.4G dongles, Linux and macOS are out of scope.
 - **0xF1 status frame:** FLighter does not depend on it; trigger and cadence remain unverified.
 - **Installer signing:** the installer is unsigned; a SmartScreen prompt on downloaded copies is expected. Verify `SHA256SUMS.txt`.
