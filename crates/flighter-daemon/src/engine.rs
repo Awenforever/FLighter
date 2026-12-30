@@ -1177,3 +1177,192 @@ impl Engine {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flighter_core::schedule::{ScheduleAction, ScheduleRule};
+
+    fn test_engine(tag: &str) -> (Engine, Receiver<EngineEvent>, PathBuf) {
+        let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.scratch/test-temp");
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = base.join(format!("engine-{tag}-{}-{unique}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("create test data directory");
+        let (tx, rx) = crossbeam_channel::bounded(64);
+        let engine = Engine::new(tx, true, Some(dir.clone())).expect("mock engine");
+        (engine, rx, dir)
+    }
+
+    fn state_of(response: Response) -> StateSnapshot {
+        match response {
+            Response::State { state, .. } => *state,
+            Response::Error { message } => panic!("unexpected error response: {message}"),
+        }
+    }
+
+    #[test]
+    fn mode_power_brightness_and_colour_transitions() {
+        let (mut engine, _rx, dir) = test_engine("modes");
+        let s = engine.snapshot();
+        assert!(!s.config.power);
+        assert_eq!(s.config.mode, Mode::Off);
+        assert_eq!(s.runtime.actual_mode, Mode::Off);
+        assert!(s.device.connected && s.device.mock);
+        assert_eq!(s.device.led_count, 63);
+
+        let s = state_of(engine.handle_request(Request::SetMode { mode: Mode::Static }));
+        assert!(s.config.power);
+        assert_eq!(s.config.mode, Mode::Static);
+        assert_eq!(s.runtime.actual_mode, Mode::Static);
+        assert!(s.runtime.actual_power);
+        assert_eq!(s.live_leds.len(), 63);
+        let first = s.live_leds[0];
+        assert_ne!(first, Rgb::BLACK);
+        assert!(s.live_leds.iter().all(|color| *color == first));
+
+        let s = state_of(engine.handle_request(Request::SetBrightness { brightness: 250 }));
+        assert_eq!(s.config.brightness, 100);
+        let bright = s.live_leds[0];
+        // The default power limiter caps R+G+B at 255, so brightness changes alter
+        // the balanced channel ratios rather than necessarily raising the sum.
+        assert_ne!(bright, first);
+
+        let s = state_of(engine.handle_request(Request::SetStaticColor {
+            color: Rgb::new(0x33, 0x66, 0xFF),
+        }));
+        assert_eq!(s.config.static_color, Rgb::new(0x33, 0x66, 0xFF));
+        let colored = s.live_leds[0];
+        assert_ne!(colored, bright);
+        assert!(colored.b > colored.r);
+
+        let s = state_of(engine.handle_request(Request::SetPower { on: false }));
+        assert!(!s.config.power);
+        assert_eq!(s.config.mode, Mode::Static);
+        assert_eq!(s.runtime.actual_mode, Mode::Off);
+        assert!(s.live_leds.iter().all(|color| *color == Rgb::BLACK));
+
+        let s = state_of(engine.handle_request(Request::SetPower { on: true }));
+        assert!(s.config.power);
+        assert_eq!(s.config.mode, Mode::Static);
+        assert_eq!(s.runtime.actual_mode, Mode::Static);
+        assert_eq!(s.live_leds[0], colored);
+
+        // The off request releases output but remembers the last active mode.
+        let s = state_of(engine.handle_request(Request::SetMode { mode: Mode::Off }));
+        assert!(!s.config.power);
+        assert_eq!(s.config.mode, Mode::Static);
+        assert_eq!(s.runtime.actual_mode, Mode::Off);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn lock_suppresses_output_and_restores_without_losing_desired_state() {
+        let (mut engine, _rx, dir) = test_engine("lock");
+        let s = state_of(engine.handle_request(Request::SetMode { mode: Mode::Static }));
+        let on = s.live_leds[0];
+
+        assert!(!engine.handle_platform(PlatformEvent::Locked(true)));
+        let s = engine.snapshot();
+        assert!(s.runtime.locked);
+        assert_eq!(s.runtime.actual_mode, Mode::Off);
+        assert!(s.live_leds.iter().all(|color| *color == Rgb::BLACK));
+        assert!(s.config.power);
+        assert_eq!(s.config.mode, Mode::Static);
+
+        assert!(!engine.handle_platform(PlatformEvent::Locked(false)));
+        let s = engine.snapshot();
+        assert!(!s.runtime.locked);
+        assert_eq!(s.runtime.actual_mode, Mode::Static);
+        assert_eq!(s.live_leds[0], on);
+
+        // With off_when_locked disabled, locking keeps the light running.
+        let mut config = s.config.clone();
+        config.behavior.off_when_locked = false;
+        let _ = state_of(engine.handle_request(Request::UpdateConfig { config }));
+        assert!(!engine.handle_platform(PlatformEvent::Locked(true)));
+        let s = engine.snapshot();
+        assert!(s.runtime.locked);
+        assert_eq!(s.runtime.actual_mode, Mode::Static);
+        assert_eq!(s.live_leds[0], on);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn suspend_drops_connection_and_resume_reconciles() {
+        let (mut engine, _rx, dir) = test_engine("suspend");
+        let s = state_of(engine.handle_request(Request::SetMode { mode: Mode::Static }));
+        let on = s.live_leds[0];
+
+        assert!(!engine.handle_platform(PlatformEvent::Suspended(true)));
+        let s = engine.snapshot();
+        assert!(s.runtime.suspended);
+        assert!(!s.device.connected);
+        assert_eq!(s.runtime.actual_mode, Mode::Off);
+        assert!(engine.session.is_none());
+
+        assert!(!engine.handle_platform(PlatformEvent::Suspended(false)));
+        let s = engine.snapshot();
+        assert!(!s.runtime.suspended);
+        assert!(s.device.connected);
+        assert!(s.device.mock);
+        assert_eq!(s.runtime.actual_mode, Mode::Static);
+        assert_eq!(s.live_leds[0], on);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn config_updates_are_normalized_and_autostart_stays_mock_only() {
+        let (mut engine, _rx, dir) = test_engine("config");
+        let mut config = engine.snapshot().config;
+        config.brightness = 200;
+        config.layout.depth_percent = 99.0;
+        config.audio.sensitivity = f32::NAN;
+        config.capture.target_fps = 0;
+        config.behavior.autostart = true;
+
+        let s = state_of(engine.handle_request(Request::UpdateConfig { config }));
+        assert_eq!(s.config.brightness, 100);
+        assert_eq!(s.config.layout.depth_percent, 45.0);
+        assert_eq!(s.config.audio.sensitivity, 1.0);
+        assert_eq!(s.config.capture.target_fps, 1);
+        assert!(s.config.behavior.autostart);
+        assert!(s.autostart_enabled);
+
+        engine.maybe_save(true);
+        let text = std::fs::read_to_string(dir.join("config.json")).expect("config saved");
+        let disk = Config::from_json(&text).expect("disk config parses");
+        assert_eq!(disk.brightness, 100);
+        assert!(disk.behavior.autostart);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn schedule_change_applies_nearest_rule_and_manual_override_survives() {
+        let (mut engine, _rx, dir) = test_engine("schedule");
+        let now = local_weekly_instant().expect("local time");
+        let mut config = engine.snapshot().config;
+        config.schedules = vec![ScheduleRule {
+            id: "night".into(),
+            label: "Night".into(),
+            enabled: true,
+            days: vec![0, 1, 2, 3, 4, 5, 6],
+            at_minute: now.minute_of_day(),
+            action: ScheduleAction::Off,
+        }];
+        let s = state_of(engine.handle_request(Request::SetMode { mode: Mode::Static }));
+        assert!(s.config.power);
+
+        let s = state_of(engine.handle_request(Request::UpdateConfig { config }));
+        assert!(!s.config.power);
+        assert_eq!(s.runtime.actual_mode, Mode::Off);
+
+        // A manual change after the boundary wins until the next boundary.
+        let s = state_of(engine.handle_request(Request::SetMode { mode: Mode::Static }));
+        assert!(s.config.power);
+        assert_eq!(s.runtime.actual_mode, Mode::Static);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

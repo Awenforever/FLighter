@@ -39,7 +39,7 @@ pub fn apply_state(window: &MainWindow, state: &UiState) {
     window.set_connection_text(
         (if snapshot.device.connected {
             if snapshot.device.mock {
-                "已连接 · 模拟灯带".to_string()
+                "已连接".to_string()
             } else {
                 format!("已连接 · {} LED", snapshot.device.led_count)
             }

@@ -104,7 +104,7 @@ component Toggle inherits Rectangle {
     width: 50px;
     height: 32px;
     border-radius: 16px;
-    background: root.checked ? #FF6A3D : #2A2E37;
+    background: root.checked ? #FF8A5C : #2A2E37;
     animate background { duration: 140ms; }
     Rectangle {
         x: root.checked ? parent.width - 26px : 4px;
@@ -128,15 +128,24 @@ component ChoiceChip inherits Rectangle {
     border-radius: 20px;
     background: root.active ? #2A1F19 : (ta.has-hover ? #1B1E24 : #13151A);
     border-width: 1px;
-    border-color: root.active ? #FF6A3D : #242831;
+    border-color: root.active ? #FF8A5C : #242831;
     animate background, border-color { duration: 120ms; }
     horizontal-stretch: 1.0;
     Text {
         text: root.label;
         color: root.active ? #FFF3E8 : #AEB3BC;
         font-size: 13px;
+        font-weight: root.active ? 700 : 400;
         horizontal-alignment: center;
         vertical-alignment: center;
+    }
+    if root.active : Rectangle {
+        x: (parent.width - 4px) / 2;
+        y: parent.height - 7px;
+        width: 4px;
+        height: 4px;
+        border-radius: 2px;
+        background: #FF8A5C;
     }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
@@ -159,14 +168,14 @@ component ChoiceRowView inherits Rectangle {
         height: 16px;
         border-radius: 8px;
         border-width: 1.5px;
-        border-color: root.active ? #FF6A3D : #4A4F5A;
+        border-color: root.active ? #FF8A5C : #4A4F5A;
         if root.active : Rectangle {
             x: 3px;
             y: 3px;
             width: 7px;
             height: 7px;
             border-radius: 4px;
-            background: #FF6A3D;
+            background: #FF8A5C;
         }
     }
     VerticalLayout {
@@ -203,9 +212,9 @@ component ModeKey inherits Rectangle {
     horizontal-stretch: 1.0;
     height: 102px;
     border-radius: 18px;
-    background: ta.pressed ? #202329 : (ta.has-hover ? #181B20 : (root.active ? #17191E : #111318));
+    background: ta.pressed ? #202329 : (ta.has-hover ? #181B20 : (root.active ? #1A1C21 : #111318));
     border-width: 1px;
-    border-color: root.active ? #3C414B : #1F2228;
+    border-color: root.active ? #8A4E36 : #1F2228;
     animate background, border-color { duration: 140ms; }
     VerticalLayout {
         x: 18px;
@@ -248,7 +257,9 @@ component ModeKey inherits Rectangle {
                     width: 22px;
                     height: 22px;
                     border-radius: 11px;
-                    background: root.active ? #FF8A5C : #A1A6B0;
+                    border-width: 1.5px;
+                    border-color: root.active ? #FF8A5C : #AEB3BC;
+                    Rectangle { x: 7px; y: 7px; width: 8px; height: 8px; border-radius: 4px; background: root.active ? #FF8A5C : #AEB3BC; }
                 }
                 if (root.kind == 3) : Rectangle {
                     x: 5px;
@@ -316,7 +327,7 @@ component SettingRow inherits HorizontalLayout {
 
 component LightStage inherits Rectangle {
     in property <[LedDot]> leds;
-    in property <color> seam-a: #FF6A3D;
+    in property <color> seam-a: #FF8A5C;
     in property <color> seam-b: #FFB46E;
     in property <color> seam-c: #7D5CFF;
     in property <string> eyebrow;
@@ -431,9 +442,11 @@ component LightStage inherits Rectangle {
                 alignment: center;
                 ColorDot { swatch: #FFB46E; active: root.selected-color == "#FFB46E"; clicked => { root.swatch-picked("#FFB46E"); } }
                 ColorDot { swatch: #FF6A3D; active: root.selected-color == "#FF6A3D"; clicked => { root.swatch-picked("#FF6A3D"); } }
+                ColorDot { swatch: #FFD9A0; active: root.selected-color == "#FFD9A0"; clicked => { root.swatch-picked("#FFD9A0"); } }
                 ColorDot { swatch: #F4F1EA; ring: #FF8A5C; active: root.selected-color == "#F4F1EA"; clicked => { root.swatch-picked("#F4F1EA"); } }
                 ColorDot { swatch: #5ED6FF; active: root.selected-color == "#5ED6FF"; clicked => { root.swatch-picked("#5ED6FF"); } }
                 ColorDot { swatch: #6C7BFF; active: root.selected-color == "#6C7BFF"; clicked => { root.swatch-picked("#6C7BFF"); } }
+                ColorDot { swatch: #B06CFF; active: root.selected-color == "#B06CFF"; clicked => { root.swatch-picked("#B06CFF"); } }
                 ColorDot { swatch: #FF5C8A; active: root.selected-color == "#FF5C8A"; clicked => { root.swatch-picked("#FF5C8A"); } }
             }
         }
@@ -510,7 +523,7 @@ export component MainWindow inherits Window {
     in-out property <string> error-text: "";
     in-out property <string> notice-text: "";
     in-out property <string> static-color-hex: "#FFB46E";
-    in-out property <color> seam-a: #FF6A3D;
+    in-out property <color> seam-a: #FF8A5C;
     in-out property <color> seam-b: #FFB46E;
     in-out property <color> seam-c: #7D5CFF;
     in-out property <[LedDot]> leds;
@@ -614,7 +627,7 @@ export component MainWindow inherits Window {
             background: #111318;
             border-width: 1px;
             border-color: #21242B;
-            Rectangle { x: 12px; y: 12px; width: 7px; height: 7px; border-radius: 4px; background: root.connected ? #7BE4A6 : #FF6A3D; }
+            Rectangle { x: 12px; y: 12px; width: 7px; height: 7px; border-radius: 4px; background: root.connected ? #7BE4A6 : #FF8A5C; }
             Text { x: 26px; y: 0px; width: 150px; height: 32px; text: root.connection-text; color: #B8BDC6; font-size: 12px; vertical-alignment: center; overflow: elide; }
         }
         // Settings button.
@@ -736,6 +749,17 @@ export component MainWindow inherits Window {
         }
     }
 
+    // Scrim: dims the operating surface while the settings sheet is open.
+    if root.show-settings : Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        background: #000000;
+        opacity: 0.5;
+        TouchArea { clicked => { root.show-settings = false; } }
+    }
+
     // Settings overlay sheet.
     Rectangle {
         x: root.width - (root.show-settings ? 424px : 0px);
@@ -760,19 +784,20 @@ export component MainWindow inherits Window {
                 Text { text: "设置"; color: #F7F4EC; font-size: 22px; font-weight: 600; vertical-alignment: center; }
                 Rectangle { horizontal-stretch: 1.0; }
                 Rectangle {
-                    width: 62px;
-                    height: 30px;
-                    border-radius: 15px;
+                    width: 76px;
+                    height: 40px;
+                    border-radius: 20px;
                     background: close-touch.pressed ? #282C34 : #171A1F;
                     border-width: 1px;
                     border-color: #262A32;
-                    Text { text: "关闭"; color: #D5D1C9; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                    Text { text: "完成"; color: #D5D1C9; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
                     close-touch := TouchArea { mouse-cursor: pointer; clicked => { root.show-settings = false; } }
                 }
             }
             HorizontalLayout {
                 height: 40px;
                 spacing: 5px;
+                padding-right: 6px;
                 ChoiceChip { label: "画面"; active: root.settings-tab == 0; clicked => { root.settings-tab = 0; } }
                 ChoiceChip { label: "拾音"; active: root.settings-tab == 1; clicked => { root.settings-tab = 1; } }
                 ChoiceChip { label: "布局"; active: root.settings-tab == 2; clicked => { root.settings-tab = 2; } }
@@ -916,6 +941,7 @@ export component MainWindow inherits Window {
                             Text { text: "功耗上限"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
                             Toggle { checked: root.power-limit; toggled(v) => { root.power-limit = v; root.set-power-limit(v); } }
                         }
+                        Text { text: "限制每颗 LED 的 R+G+B ≤ 255，降低功耗与发热。"; color: #8A909A; font-size: 11px; wrap: word-wrap; }
                     }
                     if root.settings-tab == 4 : VerticalLayout {
                         spacing: 16px;
