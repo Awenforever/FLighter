@@ -96,7 +96,9 @@ try {
 
     Stop-Process -Id $probe.Id -Force -ErrorAction SilentlyContinue
     $probe = $null
-    Start-Sleep -Milliseconds 1200
+    # Let the closed probe window and compositor transitions settle before
+    # measuring that a static desktop stops producing frames.
+    Start-Sleep -Milliseconds 2200
     $s3 = Get-StateJson
     Start-Sleep -Seconds 2
     $s4 = Get-StateJson
