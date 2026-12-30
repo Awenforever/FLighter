@@ -634,16 +634,17 @@ mod tests {
     #[test]
     fn parses_observed_1_9_4_response_with_zero_trailing_byte() {
         // Captured from model 000603, firmware 1.9.4 (raw input report had a
-        // leading report ID 0x00; the RB frame starts at 'R').
+        // leading report ID 0x00; the RB frame starts at 'R'). The UUID bytes
+        // are replaced with a synthetic value; all other fields are observed.
         let frame: Vec<u8> = vec![
-            0x52, 0x42, 0x19, 0x02, 0x82, 0x00, 0x06, 0x03, 0x1B, 0x01, 0x00, 0x3F, 0xCD, 0xAB,
-            0x4A, 0x60, 0x2D, 0xBD, 0x44, 0xC9, 0xE5, 0x01, 0x09, 0x04, 0x00,
+            0x52, 0x42, 0x19, 0x02, 0x82, 0x00, 0x06, 0x03, 0x1B, 0x01, 0x00, 0x3F, 0x11, 0x22,
+            0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0xE5, 0x01, 0x09, 0x04, 0x00,
         ];
         let info = parse_device_info(&frame).unwrap();
         assert_eq!(info.device_id, [0x00, 0x06, 0x03]);
         assert_eq!(info.screen_size, 27);
         assert_eq!(info.led_count, 63);
-        assert_eq!(info.uuid_hex(), "CDAB4A602DBD44C9");
+        assert_eq!(info.uuid_hex(), "1122334455667788");
         assert_eq!(info.firmware_string(), "1.9.4");
     }
 
