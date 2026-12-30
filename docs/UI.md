@@ -118,6 +118,12 @@ audio glyph. Changes made before merge:
   state in words.
 - Default font stack is Segoe UI Variable with Fallback to Segoe UI; right-to-left
   layout is not verified.
+- Custom controls expose Slint accessibility metadata: mode keys and chips are
+  `button` roles with labels and default actions, toggles are `checkbox` with
+  `accessible-checked`, sliders expose `slider` role, label, value/min/max/step
+  and set-value/increment/decrement actions, colour swatches carry “颜色 #RRGGBB”
+  labels, and the settings/close buttons have labels. A live screen-reader or
+  keyboard walkthrough on a real desktop has **not** been performed yet.
 - The Slint window uses `preferred-width/height` (1120×760 logical) so Win32
   DPI scaling works; earlier explicit width/height produced a correctly laid
   out but clipped window at 150% DPI.
