@@ -60,7 +60,11 @@ if (-not $IsccPath) {
     if ($candidate) { $IsccPath = $candidate.Source }
 }
 if (-not $IsccPath) {
-    foreach ($guess in @("C:\Program Files (x86)\Inno Setup 6\ISCC.exe", "C:\Program Files\Inno Setup 6\ISCC.exe")) {
+    foreach ($guess in @(
+        "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+        "C:\Program Files\Inno Setup 6\ISCC.exe",
+        (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe")
+    )) {
         if (Test-Path -LiteralPath $guess) { $IsccPath = $guess; break }
     }
 }
