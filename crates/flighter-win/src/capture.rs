@@ -46,9 +46,9 @@ use windows::Win32::Graphics::Dxgi::{
     IDXGIOutput, IDXGIOutput1, IDXGIOutputDuplication, IDXGIResource,
 };
 use windows::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS,
-    DeleteDC, DeleteObject, GetDC, GetMonitorInfoW, HALFTONE, HGDIOBJ, MONITORINFO, MONITORINFOEXW,
-    ReleaseDC, SRCCOPY, SelectObject, SetStretchBltMode, StretchBlt,
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, COLORONCOLOR, CreateCompatibleDC, CreateDIBSection,
+    DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetMonitorInfoW, HBITMAP, HDC, HGDIOBJ,
+    MONITORINFO, MONITORINFOEXW, ReleaseDC, SRCCOPY, SelectObject, SetStretchBltMode, StretchBlt,
 };
 use windows::Win32::UI::WindowsAndMessaging::MONITORINFOF_PRIMARY;
 use windows::core::{Interface, PCSTR};
@@ -645,10 +645,70 @@ impl DxgiSampler {
     }
 
     fn gdi_seed(&self) -> Result<CaptureFrame, String> {
-        const THUMB_W: i32 = 384;
-        const THUMB_H: i32 = 216;
-        let width = self.source_rect.right - self.source_rect.left;
-        let height = self.source_rect.bottom - self.source_rect.top;
+        GdiSampler::new(self.source_rect, &self.zones)?.sample()
+    }
+}
+
+/// Small desktop thumbnail reused for the initial seed and adaptive fallback.
+const GDI_THUMB_W: i32 = 128;
+const GDI_THUMB_H: i32 = 72;
+
+/// Sample LED zones from a BGRA8 thumbnail (top-down rows).
+fn samples_from_thumbnail(pixels: &[u8], zones: &[LedZone]) -> CaptureFrame {
+    let mut samples = [LinearRgb::BLACK; MAX_LEDS];
+    let width = GDI_THUMB_W;
+    let height = GDI_THUMB_H;
+    let count = zones.len().min(MAX_LEDS);
+    for (index, zone) in zones.iter().take(MAX_LEDS).enumerate() {
+        let x0 = ((zone.x * width as f32).floor() as i32).clamp(0, width - 1);
+        let y0 = ((zone.y * height as f32).floor() as i32).clamp(0, height - 1);
+        let x1 = (((zone.x + zone.w) * width as f32).ceil() as i32).clamp(x0 + 1, width);
+        let y1 = (((zone.y + zone.h) * height as f32).ceil() as i32).clamp(y0 + 1, height);
+        let mut sum = LinearRgb::BLACK;
+        let mut sampled = 0_u32;
+        for py in y0..y1 {
+            for px in x0..x1 {
+                let offset = ((py * width + px) * 4) as usize;
+                if offset + 3 >= pixels.len() {
+                    continue;
+                }
+                let b = f32::from(pixels[offset]) / 255.0;
+                let g = f32::from(pixels[offset + 1]) / 255.0;
+                let r = f32::from(pixels[offset + 2]) / 255.0;
+                sum.r += srgb_to_linear(r);
+                sum.g += srgb_to_linear(g);
+                sum.b += srgb_to_linear(b);
+                sampled += 1;
+            }
+        }
+        if sampled > 0 {
+            let divisor = sampled as f32;
+            samples[index] = LinearRgb::new(sum.r / divisor, sum.g / divisor, sum.b / divisor);
+        }
+    }
+    CaptureFrame::new(samples, count)
+}
+
+/// Persistent GDI memory DC + small DIB reused for the initial seed and the
+/// adaptive fallback polling so each poll does not churn GDI objects.
+struct GdiSampler {
+    screen_dc: HDC,
+    memory_dc: HDC,
+    bitmap: HBITMAP,
+    old_object: HGDIOBJ,
+    bits: *mut u8,
+    source_rect: RECT,
+    zones: Vec<LedZone>,
+}
+
+// SAFETY: the GDI objects are owned by the sampler and used only from the
+// single capture worker thread that created it.
+unsafe impl Send for GdiSampler {}
+
+impl GdiSampler {
+    fn new(source_rect: RECT, zones: &[LedZone]) -> Result<Self, String> {
+        let width = source_rect.right - source_rect.left;
+        let height = source_rect.bottom - source_rect.top;
         if width <= 0 || height <= 0 {
             return Err("display has an empty desktop rectangle".into());
         }
@@ -663,12 +723,11 @@ impl DxgiSampler {
             }
             return Err("CreateCompatibleDC failed".into());
         }
-
         let header = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: THUMB_W,
-                biHeight: -THUMB_H,
+                biWidth: GDI_THUMB_W,
+                biHeight: -GDI_THUMB_H,
                 biPlanes: 1,
                 biBitCount: 32,
                 biCompression: BI_RGB.0,
@@ -677,10 +736,9 @@ impl DxgiSampler {
             ..BITMAPINFO::default()
         };
         let mut bits: *mut c_void = ptr::null_mut();
-        let bitmap = unsafe {
+        let bitmap = match unsafe {
             CreateDIBSection(Some(memory_dc), &header, DIB_RGB_COLORS, &mut bits, None, 0)
-        };
-        let bitmap = match bitmap {
+        } {
             Ok(bitmap) if !bits.is_null() => bitmap,
             Ok(_) => {
                 unsafe {
@@ -697,19 +755,37 @@ impl DxgiSampler {
                 return Err(format!("CreateDIBSection failed: {error}"));
             }
         };
-
-        let old = unsafe { SelectObject(memory_dc, HGDIOBJ(bitmap.0)) };
+        let old_object = unsafe { SelectObject(memory_dc, HGDIOBJ(bitmap.0)) };
         unsafe {
-            SetStretchBltMode(memory_dc, HALFTONE);
+            // COLORONCOLOR (fast nearest-neighbor) is sufficient because every
+            // LED zone averages dozens of thumbnail pixels in linear light.
+            SetStretchBltMode(memory_dc, COLORONCOLOR);
+        }
+        Ok(Self {
+            screen_dc,
+            memory_dc,
+            bitmap,
+            old_object,
+            bits: bits.cast::<u8>(),
+            source_rect,
+            zones: zones.to_vec(),
+        })
+    }
+
+    fn sample(&self) -> Result<CaptureFrame, String> {
+        let width = self.source_rect.right - self.source_rect.left;
+        let height = self.source_rect.bottom - self.source_rect.top;
+        if width <= 0 || height <= 0 {
+            return Err("display has an empty desktop rectangle".into());
         }
         let stretched = unsafe {
             StretchBlt(
-                memory_dc,
+                self.memory_dc,
                 0,
                 0,
-                THUMB_W,
-                THUMB_H,
-                Some(screen_dc),
+                GDI_THUMB_W,
+                GDI_THUMB_H,
+                Some(self.screen_dc),
                 self.source_rect.left,
                 self.source_rect.top,
                 width,
@@ -717,51 +793,25 @@ impl DxgiSampler {
                 SRCCOPY,
             )
         };
-        let result = if stretched.as_bool() {
-            let mut samples = [LinearRgb::BLACK; MAX_LEDS];
-            // SAFETY: the DIB section owns THUMB_W * THUMB_H * 4 bytes and the
-            // desktop DC remains valid until we release it below.
-            let pixels = unsafe {
-                slice::from_raw_parts(bits.cast::<u8>(), (THUMB_W * THUMB_H * 4) as usize)
-            };
-            for (index, zone) in self.zones.iter().enumerate().take(MAX_LEDS) {
-                let x0 = ((zone.x * THUMB_W as f32).floor() as i32).clamp(0, THUMB_W - 1);
-                let y0 = ((zone.y * THUMB_H as f32).floor() as i32).clamp(0, THUMB_H - 1);
-                let x1 =
-                    (((zone.x + zone.w) * THUMB_W as f32).ceil() as i32).clamp(x0 + 1, THUMB_W);
-                let y1 =
-                    (((zone.y + zone.h) * THUMB_H as f32).ceil() as i32).clamp(y0 + 1, THUMB_H);
-                let mut sum = LinearRgb::BLACK;
-                let mut count = 0_u32;
-                for py in y0..y1 {
-                    for px in x0..x1 {
-                        let offset = ((py * THUMB_W + px) * 4) as usize;
-                        let b = f32::from(pixels[offset]) / 255.0;
-                        let g = f32::from(pixels[offset + 1]) / 255.0;
-                        let r = f32::from(pixels[offset + 2]) / 255.0;
-                        sum.r += srgb_to_linear(r);
-                        sum.g += srgb_to_linear(g);
-                        sum.b += srgb_to_linear(b);
-                        count += 1;
-                    }
-                }
-                if count > 0 {
-                    let divisor = count as f32;
-                    samples[index] =
-                        LinearRgb::new(sum.r / divisor, sum.g / divisor, sum.b / divisor);
-                }
-            }
-            Ok(CaptureFrame::new(samples, self.zones.len().min(MAX_LEDS)))
-        } else {
-            Err("StretchBlt of the desktop thumbnail failed".into())
-        };
-        unsafe {
-            SelectObject(memory_dc, old);
-            let _ = DeleteObject(HGDIOBJ(bitmap.0));
-            let _ = DeleteDC(memory_dc);
-            ReleaseDC(None, screen_dc);
+        if !stretched.as_bool() {
+            return Err("StretchBlt of the desktop thumbnail failed".into());
         }
-        result
+        // SAFETY: the DIB section owns GDI_THUMB_W * GDI_THUMB_H * 4 bytes for
+        // the lifetime of this sampler.
+        let pixels =
+            unsafe { slice::from_raw_parts(self.bits, (GDI_THUMB_W * GDI_THUMB_H * 4) as usize) };
+        Ok(samples_from_thumbnail(pixels, &self.zones))
+    }
+}
+
+impl Drop for GdiSampler {
+    fn drop(&mut self) {
+        unsafe {
+            SelectObject(self.memory_dc, self.old_object);
+            let _ = DeleteObject(HGDIOBJ(self.bitmap.0));
+            let _ = DeleteDC(self.memory_dc);
+            ReleaseDC(None, self.screen_dc);
+        }
     }
 }
 
@@ -787,8 +837,20 @@ pub fn spawn_capture_worker(
                         // desktop changes. Seed the initial colour with one cheap
                         // GDI thumbnail so a static desktop still lights correctly
                         // when the user switches into screen-sync mode.
+                        let gdi_sampler: Option<GdiSampler> =
+                            match GdiSampler::new(sampler.source_rect, &zones) {
+                                Ok(gdi) => Some(gdi),
+                                Err(error) => {
+                                    emit(CaptureEvent::Error(error));
+                                    None
+                                }
+                            };
                         let mut last_emitted: Option<CaptureFrame> = None;
-                        match sampler.gdi_seed() {
+                        let seed = match gdi_sampler.as_ref() {
+                            Some(gdi) => gdi.sample(),
+                            None => sampler.gdi_seed(),
+                        };
+                        match seed {
                             Ok(frame) => {
                                 last_emitted = Some(frame);
                                 emit(CaptureEvent::Frame(frame));
@@ -808,7 +870,12 @@ pub fn spawn_capture_worker(
                         let mut last_gdi_poll = Instant::now() - Duration::from_secs(5);
                         let mut last_change = Instant::now() - Duration::from_secs(5);
                         while !stop.load(Ordering::Relaxed) {
-                            match sampler.acquire(100) {
+                            // While in fallback, poll DXGI only briefly so the
+                            // adaptive GDI cadence is not throttled by the
+                            // Duplication timeout, yet a real DXGI frame still
+                            // takes over immediately.
+                            let acquire_timeout = if fallback_active { 8 } else { 100 };
+                            match sampler.acquire(acquire_timeout) {
                                 Ok(Some(frame)) => {
                                     if fallback_active {
                                         fallback_active = false;
@@ -832,13 +899,15 @@ pub fn spawn_capture_worker(
                                         let interval = if last_change.elapsed()
                                             < Duration::from_millis(1500)
                                         {
-                                            Duration::from_millis(66)
+                                            Duration::from_millis(50)
                                         } else {
                                             Duration::from_millis(500)
                                         };
-                                        if last_gdi_poll.elapsed() >= interval {
+                                        if last_gdi_poll.elapsed() >= interval
+                                            && let Some(gdi) = gdi_sampler.as_ref()
+                                        {
                                             last_gdi_poll = Instant::now();
-                                            match sampler.gdi_seed() {
+                                            match gdi.sample() {
                                                 Ok(frame) => {
                                                     let changed = last_emitted
                                                         .as_ref()
@@ -893,6 +962,34 @@ mod tests {
         assert!(source.contains("void main"));
         assert!(source.contains("float4 Zone[128]"));
         assert!(source.contains("srgb_to_linear"));
+    }
+
+    #[test]
+    fn thumbnail_sampling_uses_bgra_order_and_zone_average() {
+        let mut pixels = vec![0_u8; (GDI_THUMB_W * GDI_THUMB_H * 4) as usize];
+        for y in 0..GDI_THUMB_H {
+            for x in 0..GDI_THUMB_W {
+                let offset = ((y * GDI_THUMB_W + x) * 4) as usize;
+                if x < GDI_THUMB_W / 2 {
+                    pixels[offset] = 255; // blue channel in BGRA order
+                } else {
+                    pixels[offset + 1] = 255; // green channel
+                }
+            }
+        }
+        let zones = vec![
+            LedZone::new(0.0, 0.0, 0.5, 1.0),
+            LedZone::new(0.5, 0.0, 0.5, 1.0),
+        ];
+        let frame = samples_from_thumbnail(&pixels, &zones);
+        assert_eq!(frame.len, 2);
+        let left = Rgb::from_linear(frame.as_slice()[0]);
+        assert!(left.b > 240 && left.r < 5 && left.g < 5);
+        let right = Rgb::from_linear(frame.as_slice()[1]);
+        assert!(right.g > 240 && right.r < 5 && right.b < 5);
+        let single = samples_from_thumbnail(&pixels, &[LedZone::new(0.0, 0.0, 1.0, 1.0)]);
+        let avg = Rgb::from_linear(single.as_slice()[0]);
+        assert!(avg.b > 100 && avg.g > 100 && avg.r < 5);
     }
 
     #[test]
