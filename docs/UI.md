@@ -127,9 +127,44 @@ audio glyph. Changes made before merge:
   (observed under an automation session), lock/suspend/wake listeners still
   run and the UI opens on demand.
 
+## Adjustments after the second blind review
+
+The second independent review scored the updated screens **7.5/10** and
+confirmed the fixed slider, calm silence state, screen-sync copy and unified
+audio glyph. It still found the flat section index unusable, no selected mark
+on swatches, a caption contradicting the inline swatches, and mixed accent
+colours. Changes made in round 2:
+
+- **Settings are real tabs.** Seven chips (画面 / 拾音 / 布局 / 色彩 / 行为 / 日程 /
+  诊断) each show only their own section in a scrollable panel, with the
+  active chip highlighted. The colour picker is one click away instead of the
+  fourth screen of a long scroll; the horizontal overflow and near-black
+  horizontal scrollbar are gone.
+- **Static colour is self-explanatory.** The hero caption now says “从下方色点
+  直接更换颜色”, the six inline swatches carry a clear 3 px selection ring
+  (white, or coral on the white swatch), and the settings colour tab marks the
+  same selection.
+- **Consistent accent.** All active mode glyphs and the active dot use the
+  same coral (`#FF8A5C`); the logo remains the single fixed brand mark. The
+  logo gradient is intentionally not state-driven — the “only saturated
+  colour” rule refers to the lighting surface, not the mark.
+- **Listening is not Off.** Audio silence keeps the hero headline bright and
+  the ring as graphite outlines; Off dims the headline. The status word 安静中
+  remains for an explicit silent-input cue.
+- **Device footer** no longer repeats “模拟设备”; mock metadata is shown once.
+- Selected-row detail text was raised to `#9AA0AA` (≥ 4.5:1 on selected cards).
+- **UI pipe traffic moved onto the Slint event-loop thread** (a repeating
+  Slint timer replaces the background poll thread) and connects use a bounded
+  25 ms retry. The acceptance harness had caught a command being dropped when
+  the daemon's single-client pipe was still re-arming; three consecutive
+  29-check runs now pass.
+
+Sample of the tabbed colour panel: [screenshots/settings-color.png](screenshots/settings-color.png).
+
 ## Self-test seams
 
-- `flighter-ui --settings` opens with the settings sheet visible.
+- `flighter-ui --settings` opens with the settings sheet visible;
+  `--settings-tab <0..6>` opens a specific tab.
 - `flighter-ui --selftest` drives the same Slint callbacks a pointer would
   (mode, brightness, autostart, schedule add), then prints the daemon and UI
   state; it is used by the mock acceptance run.

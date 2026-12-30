@@ -226,6 +226,15 @@ impl Engine {
                 },
             )
         } else {
+            // Never fight the vendor app for the HID strip. Detection is a
+            // read-only process-name snapshot; we refuse, explain and retry.
+            let competing = flighter_win::conflict::detect_competing_processes();
+            if !competing.is_empty() {
+                return Err(format!(
+                    "检测到厂商灯控应用正在运行（{}）；请先退出它，FLighter 不会与它同时控制灯带",
+                    competing.join("、")
+                ));
+            }
             let hid = WindowsHidTransport::open_first().map_err(|error| error.to_string())?;
             let mut session = DeviceSession::new(Box::new(hid) as Box<dyn Transport>);
             let info = session

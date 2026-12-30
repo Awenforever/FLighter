@@ -35,7 +35,8 @@ FLighter 是一个面向 Windows 10/11 的原生 Rust 氛围灯控制器，用�
 - **可靠持久化（已实现）**：`%LOCALAPPDATA%\FLighter\config.json` + `config.last-good.json`，原子写、损坏恢复副本、versioned schema 逐字段默认；`FLIGHTER_DATA_DIR` 或 `--data-dir` 可重定向。
 - **登录自启（命令构造已测试，未在真实登录会话验证）**：每用户计划任务 `FLighter`（`ONLOGON`、5 分钟延迟、`/RL LIMITED`），只在真实设备 daemon 中调用，Mock 不改系统。
 - **定时规则（逻辑与引擎已实现）**：周规则、本地时间、唤醒只应用一次当前窗口结果；手动修改保留到下一个边界。
-- **原生 UI（已实现）**：Slint 1.19.1 原生窗口（software/femtovg winit 后端），轮询本地命名管道快照（8 Hz），不常驻 WebView；关窗只退出 UI 进程；详见 [docs/UI.md](docs/UI.md)。
+- **原生 UI（已实现）**：Slint 1.19.1 原生窗口（software/femtovg winit 后端），在事件循环线程上以 8 Hz 轮询本地命名管道快照（避免与命令回调争抢单客户端管道，连接带 25 ms 有界重试），不常驻 WebView；关窗只退出 UI 进程；设置抽屉分七个可切换页签（画面 / 拾音 / 布局 / 色彩 / 行为 / 日程 / 诊断）；详见 [docs/UI.md](docs/UI.md)。
+- **厂商应用冲突检测（已实现，只读）**：live 模式连接前用 ToolHelp 进程名快照检查 `DX Light.exe` 等已知灯控进程；检测到就不打开 HID、不终止对方，并在 UI 错误里说明。`flighterctl doctor` 可单独查看。
 - **本地优先**：无账号、无遥测、无网络监听。
 
 ## 架构
@@ -62,6 +63,13 @@ cargo build -p flighter-daemon -p flighter-ui -p flighterctl
 .\target\debug\flighterctl.exe mode screen    # screen | audio | static | off
 .\target\debug\flighterctl.exe brightness 70
 .\target\debug\flighterctl.exe config         # 当前完整配置 JSON
+.\target\debug\flighterctl.exe doctor         # 只读检查是否有已知厂商灯控进程在运行
+```
+
+自动化 Mock 验收（29 项检查，含可选的真实 Slint UI 回调自测；不会碰 HID 或任务计划，发现已有 flighter-daemon 会中止）：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\acceptance-mock.ps1 -WithUi
 ```
 
 Mock 模式不打开 HID，不读写任务计划，不修改厂商应用；同屏模式仍会读取本机桌面并计算真实采样色。
