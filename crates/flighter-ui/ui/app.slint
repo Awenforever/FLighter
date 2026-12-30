@@ -30,8 +30,31 @@ component LightSlider inherits Rectangle {
     in-out property <float> value: min;
     in property <bool> enabled: true;
     in property <color> fill: #7A808B;
+    in property <string> label: "";
     callback changed(float);
     callback released(float);
+
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-value: root.value;
+    accessible-value-minimum: root.min;
+    accessible-value-maximum: root.max;
+    accessible-value-step: (root.max - root.min) / 100.0;
+    accessible-action-set-value(v) => {
+        if v.is_float() {
+            root.set-value(v.to-float());
+            root.released(root.value);
+        }
+    }
+    accessible-action-increment => {
+        root.set-value(root.value + (root.max - root.min) / 100.0);
+        root.released(root.value);
+    }
+    accessible-action-decrement => {
+        root.set-value(root.value - (root.max - root.min) / 100.0);
+        root.released(root.value);
+    }
 
     height: 40px;
     horizontal-stretch: 1.0;
@@ -100,7 +123,13 @@ component LightSlider inherits Rectangle {
 
 component Toggle inherits Rectangle {
     in property <bool> checked: false;
+    in property <string> label: "";
     callback toggled(bool);
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked <=> root.checked;
+    accessible-action-default => { root.toggled(!root.checked); }
     width: 50px;
     height: 32px;
     border-radius: 16px;
@@ -124,6 +153,9 @@ component ChoiceChip inherits Rectangle {
     in property <string> label;
     in property <bool> active: false;
     callback clicked();
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
     height: 40px;
     border-radius: 20px;
     background: root.active ? #2A1F19 : (ta.has-hover ? #1B1E24 : #13151A);
@@ -155,6 +187,9 @@ component ChoiceRowView inherits Rectangle {
     in property <string> detail;
     in property <bool> active: false;
     callback clicked();
+    accessible-role: button;
+    accessible-label: root.label + "，" + root.detail;
+    accessible-action-default => { root.clicked(); }
     height: 46px;
     border-radius: 12px;
     background: root.active ? #1C1A19 : (ta.has-hover ? #181A1F : #121418);
@@ -193,7 +228,11 @@ component ColorDot inherits Rectangle {
     in property <color> swatch;
     in property <color> ring: #F7F4EC;
     in property <bool> active: false;
+    in property <string> label: "";
     callback clicked();
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
     width: 40px;
     height: 40px;
     border-radius: 20px;
@@ -209,6 +248,9 @@ component ModeKey inherits Rectangle {
     in property <int> kind: 0;
     in property <bool> active: false;
     callback pressed();
+    accessible-role: button;
+    accessible-label: root.title + "，" + root.hint;
+    accessible-action-default => { root.pressed(); }
     horizontal-stretch: 1.0;
     height: 102px;
     border-radius: 18px;
@@ -440,14 +482,30 @@ component LightStage inherits Rectangle {
                 height: 40px;
                 spacing: 8px;
                 alignment: center;
-                ColorDot { swatch: #FFB46E; active: root.selected-color == "#FFB46E"; clicked => { root.swatch-picked("#FFB46E"); } }
-                ColorDot { swatch: #FF6A3D; active: root.selected-color == "#FF6A3D"; clicked => { root.swatch-picked("#FF6A3D"); } }
-                ColorDot { swatch: #FFD9A0; active: root.selected-color == "#FFD9A0"; clicked => { root.swatch-picked("#FFD9A0"); } }
-                ColorDot { swatch: #F4F1EA; ring: #FF8A5C; active: root.selected-color == "#F4F1EA"; clicked => { root.swatch-picked("#F4F1EA"); } }
-                ColorDot { swatch: #5ED6FF; active: root.selected-color == "#5ED6FF"; clicked => { root.swatch-picked("#5ED6FF"); } }
-                ColorDot { swatch: #6C7BFF; active: root.selected-color == "#6C7BFF"; clicked => { root.swatch-picked("#6C7BFF"); } }
-                ColorDot { swatch: #B06CFF; active: root.selected-color == "#B06CFF"; clicked => { root.swatch-picked("#B06CFF"); } }
-                ColorDot { swatch: #FF5C8A; active: root.selected-color == "#FF5C8A"; clicked => { root.swatch-picked("#FF5C8A"); } }
+                ColorDot {
+                label: "颜色 #FFB46E";
+                swatch: #FFB46E; active: root.selected-color == "#FFB46E"; clicked => { root.swatch-picked("#FFB46E"); } }
+                ColorDot {
+                label: "颜色 #FF6A3D";
+                swatch: #FF6A3D; active: root.selected-color == "#FF6A3D"; clicked => { root.swatch-picked("#FF6A3D"); } }
+                ColorDot {
+                label: "颜色 #FFD9A0";
+                swatch: #FFD9A0; active: root.selected-color == "#FFD9A0"; clicked => { root.swatch-picked("#FFD9A0"); } }
+                ColorDot {
+                label: "颜色 #F4F1EA";
+                swatch: #F4F1EA; ring: #FF8A5C; active: root.selected-color == "#F4F1EA"; clicked => { root.swatch-picked("#F4F1EA"); } }
+                ColorDot {
+                label: "颜色 #5ED6FF";
+                swatch: #5ED6FF; active: root.selected-color == "#5ED6FF"; clicked => { root.swatch-picked("#5ED6FF"); } }
+                ColorDot {
+                label: "颜色 #6C7BFF";
+                swatch: #6C7BFF; active: root.selected-color == "#6C7BFF"; clicked => { root.swatch-picked("#6C7BFF"); } }
+                ColorDot {
+                label: "颜色 #B06CFF";
+                swatch: #B06CFF; active: root.selected-color == "#B06CFF"; clicked => { root.swatch-picked("#B06CFF"); } }
+                ColorDot {
+                label: "颜色 #FF5C8A";
+                swatch: #FF5C8A; active: root.selected-color == "#FF5C8A"; clicked => { root.swatch-picked("#FF5C8A"); } }
             }
         }
         // LED halos first, then the cores.
@@ -632,11 +690,14 @@ export component MainWindow inherits Window {
         }
         // Settings button.
         Rectangle {
-            x: parent.width - 86px;
-            y: 4px;
-            width: 86px;
-            height: 32px;
-            border-radius: 16px;
+            accessible-role: button;
+            accessible-label: root.show-settings ? "收起设置" : "打开设置";
+            accessible-action-default => { root.show-settings = !root.show-settings; }
+            x: parent.width - 96px;
+            y: 0px;
+            width: 96px;
+            height: 40px;
+            border-radius: 20px;
             background: settings-touch.pressed ? #282C34 : (settings-touch.has-hover ? #1E2127 : #15171C);
             border-width: 1px;
             border-color: #252931;
@@ -728,6 +789,7 @@ export component MainWindow inherits Window {
                     height: 32px;
                     spacing: 16px;
                     LightSlider {
+                        label: "亮度";
                         min: 0.0;
                         max: 100.0;
                         value: root.brightness;
@@ -784,6 +846,9 @@ export component MainWindow inherits Window {
                 Text { text: "设置"; color: #F7F4EC; font-size: 22px; font-weight: 600; vertical-alignment: center; }
                 Rectangle { horizontal-stretch: 1.0; }
                 Rectangle {
+                    accessible-role: button;
+                    accessible-label: "完成并收起设置";
+                    accessible-action-default => { root.show-settings = false; }
                     width: 76px;
                     height: 40px;
                     border-radius: 20px;
@@ -847,6 +912,7 @@ export component MainWindow inherits Window {
                             value-text: Math.round(root.capture-fps) + " fps";
                         }
                         LightSlider {
+                        label: "刷新节奏";
                             min: 10.0;
                             max: 60.0;
                             value: root.capture-fps;
@@ -887,14 +953,18 @@ export component MainWindow inherits Window {
                             ChoiceChip { label: "烛光"; active: root.audio-palette == 3; clicked => { root.audio-palette-changed(3); } }
                         }
                         SettingRow { label: "灵敏度"; detail: "轻声音量也能推动灯带，但更容易捕捉到底噪。"; value-text: Math.round(root.sensitivity * 100) + "%"; }
-                        LightSlider { min: 0.25; max: 4.0; value: root.sensitivity; changed(v) => { root.sensitivity = v; root.set-sensitivity(v); } }
+                        LightSlider {
+                        label: "灵敏度"; min: 0.25; max: 4.0; value: root.sensitivity; changed(v) => { root.sensitivity = v; root.set-sensitivity(v); } }
                         SettingRow { label: "响应时间"; detail: "包络跟随的快慢；更慢更柔，更快更利落。"; value-text: Math.round(root.response-ms) + " ms"; }
-                        LightSlider { min: 16.0; max: 600.0; value: root.response-ms; changed(v) => { root.response-ms = v; root.set-response(v); } }
+                        LightSlider {
+                        label: "响应时间"; min: 16.0; max: 600.0; value: root.response-ms; changed(v) => { root.response-ms = v; root.set-response(v); } }
                         HorizontalLayout {
                             height: 44px;
                             spacing: 12px;
                             Text { text: "左右镜像"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
-                            Toggle { checked: root.mirrored; toggled(v) => { root.mirrored = v; root.set-mirrored(v); } }
+                            Toggle {
+                            label: "左右镜像";
+                            checked: root.mirrored; toggled(v) => { root.mirrored = v; root.set-mirrored(v); } }
                         }
                     }
                     if root.settings-tab == 2 : VerticalLayout {
@@ -906,10 +976,13 @@ export component MainWindow inherits Window {
                             height: 44px;
                             spacing: 12px;
                             Text { text: "反向灯带"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
-                            Toggle { checked: root.reverse; toggled(v) => { root.reverse = v; root.set-reverse(v); } }
+                            Toggle {
+                            label: "反向灯带";
+                            checked: root.reverse; toggled(v) => { root.reverse = v; root.set-reverse(v); } }
                         }
                         SettingRow { label: "取色深度"; detail: "从屏幕边缘向内取样的比例。"; value-text: Math.round(root.depth) + "%"; }
-                        LightSlider { min: 1.0; max: 45.0; value: root.depth; changed(v) => { root.depth = v; root.set-depth(v); } }
+                        LightSlider {
+                        label: "取色深度"; min: 1.0; max: 45.0; value: root.depth; changed(v) => { root.depth = v; root.set-depth(v); } }
                     }
                     if root.settings-tab == 3 : VerticalLayout {
                         spacing: 16px;
@@ -920,26 +993,47 @@ export component MainWindow inherits Window {
                             height: 48px;
                             spacing: 4px;
                             alignment: start;
-                            ColorDot { swatch: #FFB46E; active: root.static-color-hex == "#FFB46E"; clicked => { root.static-color-changed("#FFB46E"); } }
-                            ColorDot { swatch: #FF6A3D; active: root.static-color-hex == "#FF6A3D"; clicked => { root.static-color-changed("#FF6A3D"); } }
-                            ColorDot { swatch: #FFD9A0; active: root.static-color-hex == "#FFD9A0"; clicked => { root.static-color-changed("#FFD9A0"); } }
-                            ColorDot { swatch: #F4F1EA; ring: #FF8A5C; active: root.static-color-hex == "#F4F1EA"; clicked => { root.static-color-changed("#F4F1EA"); } }
-                            ColorDot { swatch: #5ED6FF; active: root.static-color-hex == "#5ED6FF"; clicked => { root.static-color-changed("#5ED6FF"); } }
-                            ColorDot { swatch: #6C7BFF; active: root.static-color-hex == "#6C7BFF"; clicked => { root.static-color-changed("#6C7BFF"); } }
-                            ColorDot { swatch: #B06CFF; active: root.static-color-hex == "#B06CFF"; clicked => { root.static-color-changed("#B06CFF"); } }
-                            ColorDot { swatch: #FF5C8A; active: root.static-color-hex == "#FF5C8A"; clicked => { root.static-color-changed("#FF5C8A"); } }
+                            ColorDot {
+                label: "颜色 #FFB46E";
+                swatch: #FFB46E; active: root.static-color-hex == "#FFB46E"; clicked => { root.static-color-changed("#FFB46E"); } }
+                            ColorDot {
+                label: "颜色 #FF6A3D";
+                swatch: #FF6A3D; active: root.static-color-hex == "#FF6A3D"; clicked => { root.static-color-changed("#FF6A3D"); } }
+                            ColorDot {
+                label: "颜色 #FFD9A0";
+                swatch: #FFD9A0; active: root.static-color-hex == "#FFD9A0"; clicked => { root.static-color-changed("#FFD9A0"); } }
+                            ColorDot {
+                label: "颜色 #F4F1EA";
+                swatch: #F4F1EA; ring: #FF8A5C; active: root.static-color-hex == "#F4F1EA"; clicked => { root.static-color-changed("#F4F1EA"); } }
+                            ColorDot {
+                label: "颜色 #5ED6FF";
+                swatch: #5ED6FF; active: root.static-color-hex == "#5ED6FF"; clicked => { root.static-color-changed("#5ED6FF"); } }
+                            ColorDot {
+                label: "颜色 #6C7BFF";
+                swatch: #6C7BFF; active: root.static-color-hex == "#6C7BFF"; clicked => { root.static-color-changed("#6C7BFF"); } }
+                            ColorDot {
+                label: "颜色 #B06CFF";
+                swatch: #B06CFF; active: root.static-color-hex == "#B06CFF"; clicked => { root.static-color-changed("#B06CFF"); } }
+                            ColorDot {
+                label: "颜色 #FF5C8A";
+                swatch: #FF5C8A; active: root.static-color-hex == "#FF5C8A"; clicked => { root.static-color-changed("#FF5C8A"); } }
                         }
                         SettingRow { label: "饱和度"; detail: "让色彩更克制，或更浓一些。"; value-text: Math.round(root.saturation * 100) + "%"; }
-                        LightSlider { min: 0.0; max: 1.5; value: root.saturation; changed(v) => { root.saturation = v; root.set-saturation(v); } }
+                        LightSlider {
+                        label: "饱和度"; min: 0.0; max: 1.5; value: root.saturation; changed(v) => { root.saturation = v; root.set-saturation(v); } }
                         SettingRow { label: "伽马"; detail: "1.0 保持线性光响应，>1 更亮，<1 更沉。"; value-text: root.gamma; }
-                        LightSlider { min: 0.6; max: 1.6; value: root.gamma; changed(v) => { root.gamma = v; root.set-gamma(v); } }
+                        LightSlider {
+                        label: "伽马"; min: 0.6; max: 1.6; value: root.gamma; changed(v) => { root.gamma = v; root.set-gamma(v); } }
                         SettingRow { label: "平滑"; detail: "同屏/拾音的线性光时间常数；0 关闭。"; value-text: Math.round(root.smoothing-ms) + " ms"; }
-                        LightSlider { min: 0.0; max: 300.0; value: root.smoothing-ms; changed(v) => { root.smoothing-ms = v; root.set-smoothing(v); } }
+                        LightSlider {
+                        label: "平滑"; min: 0.0; max: 300.0; value: root.smoothing-ms; changed(v) => { root.smoothing-ms = v; root.set-smoothing(v); } }
                         HorizontalLayout {
                             height: 44px;
                             spacing: 12px;
                             Text { text: "功耗上限"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
-                            Toggle { checked: root.power-limit; toggled(v) => { root.power-limit = v; root.set-power-limit(v); } }
+                            Toggle {
+                            label: "功耗上限";
+                            checked: root.power-limit; toggled(v) => { root.power-limit = v; root.set-power-limit(v); } }
                         }
                         Text { text: "限制每颗 LED 的 R+G+B ≤ 255，降低功耗与发热。"; color: #8A909A; font-size: 11px; wrap: word-wrap; }
                     }
@@ -952,13 +1046,17 @@ export component MainWindow inherits Window {
                             height: 44px;
                             spacing: 12px;
                             Text { text: "登录时自动启动"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
-                            Toggle { checked: root.autostart; toggled(v) => { root.autostart = v; root.set-autostart(v); } }
+                            Toggle {
+                            label: "登录时自动启动";
+                            checked: root.autostart; toggled(v) => { root.autostart = v; root.set-autostart(v); } }
                         }
                         HorizontalLayout {
                             height: 44px;
                             spacing: 12px;
                             Text { text: "锁屏时关闭灯光"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
-                            Toggle { checked: root.off-when-locked; toggled(v) => { root.off-when-locked = v; root.set-off-when-locked(v); } }
+                            Toggle {
+                            label: "锁屏时关闭灯光";
+                            checked: root.off-when-locked; toggled(v) => { root.off-when-locked = v; root.set-off-when-locked(v); } }
                         }
                     }
                     if root.settings-tab == 5 : VerticalLayout {

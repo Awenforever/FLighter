@@ -13,12 +13,13 @@ is resolved or explicitly waived in writing.
 | Formatting, clippy (-D warnings), unit tests, release build | CI workflow `check` on windows-latest | **Done** (green on main) |
 | Core logic (protocol, colour, layout, config, schedules, audio DSP) | `cargo test --workspace` (core 65 tests) | **Done** |
 | Mock transport + device session | device crate tests (8) | **Done** |
-| Windows layer (storage recovery, IPC pipe, conflict detection, audio analyzer, autostart command quoting, window smoke) | flighter-win tests (19 + 1 ignored desktop capture) | **Done** |
+| Windows layer (storage recovery, IPC pipe, conflict detection, audio analyzer, autostart command quoting, desktop format guard, window smoke) | flighter-win tests (20 passed + 1 ignored desktop capture smoke) | **Done** |
 | Daemon engine state machine (mode/power/brightness/colour, lock, suspend/resume, config normalization, schedule boundary and manual override) | `cargo test -p flighter-daemon` (5) | **Done** |
 | End-to-end mock daemon + UI callbacks | `scripts/acceptance-mock.ps1 -WithUi` (29 checks) | **Done** |
 | Desktop capture smoke on a real 4K SDR display (GDI seed + DXGI attach) | `cargo test -p flighter-win live_desktop_sampling_smoke -- --ignored` | **Done locally** (SDR only; not run in CI) |
 | UI screenshots reviewed blind | `docs/UI.md` review log (rounds 1–2 completed; 3 optional) | **Done (rounds 1–2)** |
-| Portable zip packaging | `scripts/package.ps1` (debug smoke-tested; release binaries built by CI) | **Script tested with debug binaries** |
+| Release profile end-to-end | `cargo build --workspace --release`; `scripts/acceptance-mock.ps1 -BinDir target\release -WithUi` | **Done locally**: 29/29 checks on release binaries |
+| Portable zip packaging | `scripts/package.ps1` | **Done locally**: FLighter-0.1.0-win64-portable.zip (8.75 MB) + SHA256SUMS.txt built from release binaries (gitignored `dist/`) |
 | Per-user installer compilation | `packaging/flighter.iss` via Inno Setup 6 | **Pending**: ISCC not installed on the dev host; compile and install/uninstall test still required |
 
 ## 2. Hardware validation (blocked on explicit lighting authorization)
@@ -32,7 +33,7 @@ untouched, no Task Scheduler changes.
 | Protocol confirmation on firmware 1.9.4 | Read device info (000603, 63 LEDs), confirm SC payload encoding (per-LED RGB vs sections), enter-sync handshake, 0xF1 acknowledgement semantics, safe frame rate/section ceiling using bounded low-brightness probes | **Pending authorization** |
 | Output report edge cases | Confirm real OutputReportByteLength/64-byte framing on the device (transport validates caps) | **Pending authorization** |
 | Static colour / brightness / power-off | Visual match against known swatches at low brightness; off sequence leaves strip dark | **Pending authorization** |
-| Screen sync | SDR: moving content reaches the strip at configured fps; static desktop holds the GDI seed; latency measured; HDR, rotated displays and black-bar letterbox detection are **not implemented** | **Pending authorization** (SDR); HDR/rotation **not implemented** |
+| Screen sync | SDR: moving content reaches the strip at configured fps; static desktop holds the GDI seed; latency measured; HDR desktops are detected and refused with an explicit message (no silent wrong colour); rotated displays and black-bar letterbox detection are **not implemented** | **Pending authorization** (SDR); HDR/rotation **not implemented** |
 | Audio | System loopback and microphone each start only in audio mode; silence reports 安静中; four modes and four palettes switch live; exclusive-mode/device-loss errors are honest | **Pending authorization** |
 | Reconnect | Unplug/replug while active reconnects within a few seconds and reproduces the desired output | **Pending authorization** |
 | Lock/unlock | With default off-when-locked the strip goes dark on lock and restores on unlock; disabling the option keeps it lit | **Pending authorization** |

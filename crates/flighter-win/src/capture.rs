@@ -35,6 +35,8 @@ use windows::Win32::Graphics::Direct3D11::{
     ID3D11ShaderResourceView, ID3D11Texture2D, ID3D11UnorderedAccessView,
 };
 use windows::Win32::Graphics::Dxgi::Common::{
+    DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM,
+    DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_UNORM,
     DXGI_FORMAT_R32G32B32A32_FLOAT, DXGI_MODE_ROTATION_IDENTITY, DXGI_MODE_ROTATION_UNSPECIFIED,
     DXGI_SAMPLE_DESC,
 };
@@ -261,6 +263,23 @@ struct DxgiSampler {
     source_rect: RECT,
     zones: Vec<LedZone>,
     led_count: u32,
+}
+
+/// Only 8-bit SDR desktop formats are sampled by the current sRGB shader.
+/// HDR desktops (scRGB FP16 / 10-bit) must get an explicit, actionable error
+/// instead of silently treating linear scRGB values as sRGB.
+fn check_desktop_format(format: DXGI_FORMAT) -> Result<(), String> {
+    match format {
+        DXGI_FORMAT_B8G8R8A8_UNORM | DXGI_FORMAT_R8G8B8A8_UNORM => Ok(()),
+        DXGI_FORMAT_R16G16B16A16_FLOAT
+        | DXGI_FORMAT_R10G10B10A2_UNORM
+        | DXGI_FORMAT_R16G16B16A16_UNORM => Err(format!(
+            "当前显示器处于 HDR/高位深桌面模式（{format:?}）；FLighter 暂不支持 HDR 色调映射，请在 Windows 显示设置切回 SDR 后重试"
+        )),
+        other => Err(format!(
+            "不支持的桌面采集格式 {other:?}；FLighter 目前仅支持 8 位 SDR 桌面"
+        )),
+    }
 }
 
 fn compile_shader() -> Result<Vec<u8>, String> {
@@ -506,6 +525,9 @@ impl DxgiSampler {
         let texture: ID3D11Texture2D = resource
             .cast()
             .map_err(|error| format!("cast desktop texture: {error}"))?;
+        let mut desktop_desc = D3D11_TEXTURE2D_DESC::default();
+        unsafe { texture.GetDesc(&mut desktop_desc) };
+        check_desktop_format(desktop_desc.Format)?;
         let source: ID3D11Resource = texture
             .cast()
             .map_err(|error| format!("cast desktop resource: {error}"))?;
@@ -759,6 +781,18 @@ mod tests {
         assert!(source.contains("void main"));
         assert!(source.contains("float4 Zone[128]"));
         assert!(source.contains("srgb_to_linear"));
+    }
+
+    #[test]
+    fn only_eight_bit_sdr_desktop_formats_are_sampled() {
+        assert!(check_desktop_format(DXGI_FORMAT_B8G8R8A8_UNORM).is_ok());
+        assert!(check_desktop_format(DXGI_FORMAT_R8G8B8A8_UNORM).is_ok());
+        let hdr_fp16 = check_desktop_format(DXGI_FORMAT_R16G16B16A16_FLOAT).unwrap_err();
+        assert!(hdr_fp16.contains("HDR"));
+        let hdr_10bit = check_desktop_format(DXGI_FORMAT_R10G10B10A2_UNORM).unwrap_err();
+        assert!(hdr_10bit.contains("HDR"));
+        let unknown = check_desktop_format(DXGI_FORMAT_R32G32B32A32_FLOAT).unwrap_err();
+        assert!(unknown.contains("8 位 SDR"));
     }
 
     #[test]
