@@ -8,6 +8,7 @@
 
 use std::mem::size_of;
 
+use flighter_core::protocol::REPORT_LEN;
 use flighter_device::{Transport, TransportError};
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
     DIGCF_DEVICEINTERFACE, DIGCF_PRESENT, SP_DEVICE_INTERFACE_DATA,
@@ -58,6 +59,7 @@ impl Drop for HidHandle {
 pub struct WindowsHidTransport {
     io: HidHandle,
     input_report_length: usize,
+    output_report_length: usize,
     path: String,
 }
 
@@ -159,24 +161,22 @@ impl WindowsHidTransport {
         // SAFETY: CreateEventW creates an unowned manual event with no name.
         let event = unsafe { CreateEventW(None, false, false, None) }
             .map_err(|error| TransportError::Io(format!("create HID I/O event: {error}")))?;
-        if output_report_length != 64 {
-            // The protocol requires 64-byte output reports (report ID 0 + 63 data).
-            // Keep the device open only if the length is at least sufficient; a
-            // larger report is padded by Windows, a smaller one cannot carry a frame.
-            if output_report_length < 64 {
-                // SAFETY: both handles are owned locally here.
-                unsafe {
-                    let _ = CloseHandle(event);
-                    let _ = CloseHandle(handle);
-                }
-                return Err(TransportError::Io(format!(
-                    "unexpected HID output report length {output_report_length}"
-                )));
+        if output_report_length != REPORT_LEN || input_report_length < REPORT_LEN {
+            // The protocol requires 65-byte reports (report ID 0 + 64 data);
+            // Windows WriteFile rejects a buffer shorter than OutputReportByteLength.
+            // SAFETY: both handles are owned locally here.
+            unsafe {
+                let _ = CloseHandle(event);
+                let _ = CloseHandle(handle);
             }
+            return Err(TransportError::Io(format!(
+                "unexpected HID report lengths: input {input_report_length}, output {output_report_length} (expected {REPORT_LEN})"
+            )));
         }
         Ok(Self {
             io: HidHandle { handle, event },
-            input_report_length: input_report_length.max(64),
+            input_report_length,
+            output_report_length,
             path: path.to_string(),
         })
     }
@@ -186,7 +186,13 @@ impl WindowsHidTransport {
         &self.path
     }
 
-    fn overlapped_write(&self, report: &[u8; 64]) -> Result<(), TransportError> {
+    /// HID input/output report byte lengths including the report ID.
+    #[must_use]
+    pub fn report_lengths(&self) -> (usize, usize) {
+        (self.input_report_length, self.output_report_length)
+    }
+
+    fn overlapped_write(&self, report: &[u8; REPORT_LEN]) -> Result<(), TransportError> {
         // SAFETY: event is a valid auto-reset event owned by this transport.
         let _ = unsafe { ResetEvent(self.io.event) };
         let mut overlapped = OVERLAPPED {
@@ -234,14 +240,14 @@ impl WindowsHidTransport {
 }
 
 impl Transport for WindowsHidTransport {
-    fn write_report(&mut self, report: &[u8; 64]) -> Result<(), TransportError> {
+    fn write_report(&mut self, report: &[u8; REPORT_LEN]) -> Result<(), TransportError> {
         self.overlapped_write(report)
     }
 
-    fn read_report(&mut self, timeout_ms: u64) -> Result<Option<[u8; 64]>, TransportError> {
+    fn read_report(&mut self, timeout_ms: u64) -> Result<Option<[u8; REPORT_LEN]>, TransportError> {
         // SAFETY: event is a valid event owned by this transport.
         let _ = unsafe { ResetEvent(self.io.event) };
-        let buffer_length = self.input_report_length.max(65);
+        let buffer_length = self.input_report_length.max(REPORT_LEN);
         let mut buffer = vec![0_u8; buffer_length];
         let mut overlapped = OVERLAPPED {
             hEvent: self.io.event,
@@ -281,8 +287,8 @@ impl Transport for WindowsHidTransport {
         if read == 0 {
             return Ok(None);
         }
-        let copy_length = (read as usize).min(64).min(buffer.len());
-        let mut report = [0_u8; 64];
+        let copy_length = (read as usize).min(REPORT_LEN).min(buffer.len());
+        let mut report = [0_u8; REPORT_LEN];
         report[..copy_length].copy_from_slice(&buffer[..copy_length]);
         Ok(Some(report))
     }

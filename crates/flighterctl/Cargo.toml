@@ -8,5 +8,6 @@ repository.workspace = true
 
 [dependencies]
 flighter-core = { workspace = true }
+flighter-device = { workspace = true }
 flighter-win = { path = "../flighter-win" }
 serde_json = { workspace = true }

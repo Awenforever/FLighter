@@ -1,7 +1,7 @@
 ; FLighter per-user installer (Inno Setup 6+).
 ; Build the staged binaries first with scripts\package.ps1, then compile this file.
 ; Installing never enables autostart: that stays an explicit in-app toggle that
-; registers the per-user "FLighter" logon task through Task Scheduler.
+; writes the per-user HKCU Run value "FLighter".
 
 #ifndef AppVersion
   #define AppVersion "0.1.0"

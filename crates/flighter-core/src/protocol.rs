@@ -9,8 +9,10 @@ use crate::color::{LinearRgb, Rgb, linear_to_srgb};
 
 /// HID report ID used by the vendor-defined interface 0.
 pub const REPORT_ID: u8 = 0x00;
-/// Every HID output report is exactly 64 bytes including the report ID.
-pub const REPORT_LEN: usize = 64;
+/// Every HID output report is exactly 65 bytes including the report ID.
+/// Windows reports OutputReportByteLength = 65 for the target controller:
+/// 1 report-ID byte plus 64 frame bytes.
+pub const REPORT_LEN: usize = 65;
 /// Number of frame bytes that fit into one HID report.
 pub const MAX_REPORT_PAYLOAD: usize = REPORT_LEN - 1;
 /// Marker for "until the end of the strip" in a section group.
@@ -129,9 +131,9 @@ pub fn sc_frame(message_id: u8, action: u8, payload: &[u8]) -> Result<Vec<u8>, P
     Ok(frame)
 }
 
-/// Split one logical frame into 64-byte HID output reports.
+/// Split one logical frame into 65-byte HID output reports.
 ///
-/// The first byte of every report is report ID 0; each report carries up to 63
+/// The first byte of every report is report ID 0; each report carries up to 64
 /// frame bytes, and the final report is zero-padded. Frames must be sent as a
 /// contiguous sequence without interleaving other frames.
 pub fn hid_reports(frame: &[u8]) -> Result<Vec<[u8; REPORT_LEN]>, ProtocolError> {
@@ -464,7 +466,11 @@ pub fn parse_device_info(frame: &[u8]) -> Option<DeviceInfo> {
     if usize::from(frame[2]) != frame.len() || frame[4] != action::READ_DEVICE_INFO {
         return None;
     }
-    if !verify_checksum(frame) {
+    // Firmware 1.9.4 returns a zero trailing byte on readDeviceInfo responses
+    // (observed on model 000603, 63 LEDs) while other responses carry a valid
+    // checksum. The vendor application never validates input checksums, so a
+    // zero trailing byte is accepted alongside the normal checksum path.
+    if !verify_checksum(frame) && frame[frame.len() - 1] != 0 {
         return None;
     }
     let led_count = frame[OFF_LED_COUNT];
@@ -569,16 +575,17 @@ mod tests {
     }
 
     #[test]
-    fn splits_frame_at_63_bytes_and_zero_pads() {
+    fn splits_frame_at_64_bytes_and_zero_pads() {
         let mut frame = vec![0xA5; 70];
         frame[0] = 0x52;
         let reports = hid_reports(&frame).unwrap();
         assert_eq!(reports.len(), 2);
+        assert_eq!(reports[0].len(), 65);
         assert_eq!(reports[0][0], 0);
-        assert_eq!(&reports[0][1..], &frame[..63]);
+        assert_eq!(&reports[0][1..], &frame[..64]);
         assert_eq!(reports[1][0], 0);
-        assert_eq!(&reports[1][1..8], &frame[63..]);
-        assert!(reports[1][8..].iter().all(|byte| *byte == 0));
+        assert_eq!(&reports[1][1..7], &frame[64..]);
+        assert!(reports[1][7..].iter().all(|byte| *byte == 0));
     }
 
     #[test]
@@ -620,6 +627,22 @@ mod tests {
         assert_eq!(info.firmware, [1, 9, 4]);
         assert_eq!(info.firmware_string(), "1.9.4");
         assert_eq!(info.uuid_hex(), "0102030405060708");
+    }
+
+    #[test]
+    fn parses_observed_1_9_4_response_with_zero_trailing_byte() {
+        // Captured from model 000603, firmware 1.9.4 (raw input report had a
+        // leading report ID 0x00; the RB frame starts at 'R').
+        let frame: Vec<u8> = vec![
+            0x52, 0x42, 0x19, 0x02, 0x82, 0x00, 0x06, 0x03, 0x1B, 0x01, 0x00, 0x3F, 0xCD, 0xAB,
+            0x4A, 0x60, 0x2D, 0xBD, 0x44, 0xC9, 0xE5, 0x01, 0x09, 0x04, 0x00,
+        ];
+        let info = parse_device_info(&frame).unwrap();
+        assert_eq!(info.device_id, [0x00, 0x06, 0x03]);
+        assert_eq!(info.screen_size, 27);
+        assert_eq!(info.led_count, 63);
+        assert_eq!(info.uuid_hex(), "CDAB4A602DBD44C9");
+        assert_eq!(info.firmware_string(), "1.9.4");
     }
 
     #[test]

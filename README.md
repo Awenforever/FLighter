@@ -4,15 +4,16 @@
 
 FLighter 是一个面向 Windows 10/11 的原生 Rust 氛围灯控制器，用于替代 Electron 版 DX Light。它只保留真正有用的功能：**同屏、拾音、静态颜色、关闭**，并把稳定性、低延迟和低资源占用放在首位。
 
-**English:** FLighter is an independent, native Rust controller for DX-Light / Quiklight USB LED strips (`1A86:FE07`). The core, Windows engine, daemon and a native Slint UI are implemented and exercised end-to-end with the mock device. Real-hardware validation is still gated on an explicit low-light test window, so no installer or release is published yet. See [docs/ROADMAP.md](docs/ROADMAP.md) for the delivery gates.
+**English:** FLighter is an independent, native Rust controller for DX-Light / Quiklight USB LED strips (`1A86:FE07`). The core, Windows engine, daemon and a native Slint UI are implemented and exercised end-to-end with the mock device. Hardware validation on the target strip (model 000603, firmware 1.9.4, 63 LEDs) started on 2026-12-30 after explicit owner authorization: protocol framing, static colour, screen sync, loopback audio, restart persistence and autostart were verified. The full release gate (8 h soak, reconnect/lock/sleep, performance comparison) is still in progress, so no installer or release is published yet. See [docs/ROADMAP.md](docs/ROADMAP.md) for the delivery gates.
 
 ## 当前状态
 
 仓库处于 **v0.1.0-dev**：
 
-- **已实现并通过本地测试**：核心协议/配置/颜色与音频数学（65 个测试）、Mock 设备、Windows 引擎（DXGI Desktop Duplication + D3D11 计算着色器按 LED 分区采样、静态桌面 GDI 首帧、WASAPI 系统回环/麦克风 + 1024 点 FFT、原生 SetupAPI HID 传输、命名管道 IPC、单实例、按用户计划任务自启、锁屏/挂起/显示变化事件、托盘尽力而为）、后台 daemon、`flighterctl` 与 Slint 原生界面。
+- **已实现并通过本地测试**：核心协议/配置/颜色与音频数学、Mock 设备、Windows 引擎（DXGI Desktop Duplication + D3D11 计算着色器按 LED 分区采样、静态桌面 GDI 首帧与自适应回退、WASAPI 系统回环/麦克风 + 1024 点 FFT、原生 SetupAPI HID 传输、命名管道 IPC、单实例、HKCU Run 自启、锁屏/挂起/显示变化事件、托盘尽力而为）、后台 daemon、`flighterctl` 与 Slint 原生界面。
 - **已做 Mock 端到端验收**：模式切换（静态/同屏/拾音/关闭）、亮度/颜色/配置更新、debounce 落盘与重启恢复、UI 回调驱动真实快照（`flighter-ui --selftest`）、4K 显示器上的界面实窗截图（见 [docs/UI.md](docs/UI.md)）、Windows UI Automation 进程外驱动（35 项：角色/名称、Invoke/RangeValue/Toggle、界面与 daemon 同步，debug/release 均通过）。
-- **尚未做**：真实灯带上的协议/帧率/编码探索，HDR 与旋转采集，真实睡眠/锁屏/重启/8 小时浸泡，性能与厂商对比，读屏器实际朗读与纯键盘物理走查，安装器与发布。当前构建**不应在厂商 DX Light 运行时接触硬件**；界面与引擎默认只在 Mock 或清晰授权的低亮度探针下验证。
+- **已做真机验证（2026-12-30，型号 000603 / 固件 1.9.4 / 63 LED，≤20% 亮度，手机摄像头留证）**：HID 报告为 65 字节（1 字节 report ID + 64 字节数据）；`readDeviceInfo` 返回 000603/63 LED/1.9.4/UUID `(matches vendor config)`；静态颜色（`0x86` 分区帧）+ 亮度（`0x87`）+ 关闭（`0x97`×4 + 黑帧）；屏同步必须使用 **SC 帧 action 0x80 + 5 字节分区组**（`sync_encoding=sections`），daemon 真实同屏跟随全屏颜色变化；WASAPI 回环拾音（静音 `audio_no_signal=true`、扫频播放时 false 且灯带随频谱变化）；强制结束 daemon 后重启自动恢复并点亮静态橙色；HKCU Run 自启值 `FLighter` 创建/删除验证。
+- **尚未做/待继续验证**：断连热插拔、真实锁屏/睡眠/重启登录自启、真实日程分钟边界、麦克风输入源、多显示器/旋转/HDR 色调映射、黑边检测、8 小时真机浸泡、与厂商及开源实现的性能/延迟对比、读屏器实际朗读与纯键盘物理走查、安装器与发布。当前构建**不应在厂商 DX Light 运行时接触硬件**（本次测试前已退出厂商应用并备份其配置与 HKCU Run）。
 
 ![Static colour](docs/screenshots/static.png)
 
@@ -29,11 +30,11 @@ FLighter 是一个面向 Windows 10/11 的原生 Rust 氛围灯控制器，用�
 
 ## 能力与实现状态
 
-- **同屏（SDR 已实现，HDR 未完成但已显式拒绝）**：DXGI Desktop Duplication + D3D11 计算着色器在线性光下平均 8×8 分区，CPU 只读取 63 个 RGBA32F 像素；静态桌面用 GDI 缩略首帧补种；最新帧覆盖，帧预算上限 30 fps（Mock 可到 60）。采集每帧检查桌面纹理格式：仅接受 8 位 SDR（BGRA8/RGBA8）；遇到 HDR/高位深桌面（FP16 scRGB、10-bit）返回明确错误并提示切回 SDR，不会把线性 scRGB 当 sRGB 静默偏色。**兼容回退**：若 DuplicateOutput 成功但 1.2 秒内没有交付任何 DXGI 帧（某些虚拟/远程显示适配器会如此），采集自动切到自适应 GDI 缩略轮询（变化中约 15 fps、静止时 2 fps，仅变化时出帧），并在 DXGI 恢复出帧后自动退回；状态中 capture_backend 会显示“+ GDI 自适应轮询回退”。
+- **同屏（SDR 已实现，HDR 未完成但已显式拒绝）**：DXGI Desktop Duplication + D3D11 计算着色器在线性光下平均 8×8 分区，CPU 只读取 63 个 RGBA32F 像素；静态桌面用 GDI 缩略首帧补种；最新帧覆盖，帧预算上限 30 fps（Mock 可到 60）。采集每帧检查桌面纹理格式：仅接受 8 位 SDR（BGRA8/RGBA8）；遇到 HDR/高位深桌面（FP16 scRGB、10-bit）返回明确错误并提示切回 SDR，不会把线性 scRGB 当 sRGB 静默偏色。**兼容回退**：若 DuplicateOutput 成功但 1.2 秒内没有交付任何 DXGI 帧（某些虚拟/远程显示适配器会如此），采集自动切到自适应 GDI 缩略轮询（变化中约 8 fps、静止时每 500 ms 一探且仅变化时出帧），并在 DXGI 恢复出帧后自动退回；状态中 capture_backend 会显示“+ GDI 自适应轮询回退”。真机（固件 1.9.4）确认屏同步流仅接受 **SC 帧 action 0x80 + 5 字节分区组**（`[start, R, G, B, end]`），因此默认 `sync_encoding=sections`；每灯 RGB 载荷在该固件上不被接受。
 - **拾音（已实现）**：WASAPI 系统输出回环或麦克风；1024 点 Hann FFT、512 hop、16 个对数频带、RMS、谱质心、spectral-flux onset、立体声平衡；频谱/律动/流动/电平四种模式与四套调色板；静音超时喂零，显示“安静中”。
 - **静态颜色与关闭（已实现）**：在线性光下统一计算亮度、饱和度、伽马、白平衡与功耗上限。
 - **可靠持久化（已实现）**：`%LOCALAPPDATA%\FLighter\config.json` + `config.last-good.json`，原子写、损坏恢复副本、versioned schema 逐字段默认；`FLIGHTER_DATA_DIR` 或 `--data-dir` 可重定向。
-- **登录自启（命令构造已测试，未在真实登录会话验证）**：每用户计划任务 `FLighter`（`ONLOGON`、5 分钟延迟、`/RL LIMITED`），只在真实设备 daemon 中调用，Mock 不改系统。
+- **登录自启（注册表开关已验证）**：每用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的独立值 `FLighter` → `"<daemon.exe>" --background`，不改厂商的 Run 值；`flighterctl autostart on|off` 与 UI 开关经 daemon 同步。只在真实设备 daemon 中调用，Mock 不改系统；真实“下次登录自动启动”仍需重启后确认。
 - **定时规则（逻辑与引擎已实现）**：周规则、本地时间、唤醒只应用一次当前窗口结果；手动修改保留到下一个边界。
 - **原生 UI（已实现）**：Slint 1.19.1 原生窗口（software/femtovg winit 后端），在事件循环线程上以 8 Hz 轮询本地命名管道快照（避免与命令回调争抢单客户端管道，连接带 25 ms 有界重试），不常驻 WebView；关窗只退出 UI 进程；设置抽屉分七个可切换页签（画面 / 拾音 / 布局 / 色彩 / 行为 / 日程 / 诊断）；自绘控件带 Slint 无障碍角色/标签/动作（button、slider、checkbox 及增减/设值动作）；详见 [docs/UI.md](docs/UI.md)。
 - **厂商应用冲突检测（已实现，只读）**：live 模式连接前用 ToolHelp 进程名快照检查 `DX Light.exe` 等已知灯控进程；检测到就不打开 HID、不终止对方，并在 UI 错误里说明。`flighterctl doctor` 可单独查看。
@@ -66,7 +67,7 @@ cargo build -p flighter-daemon -p flighter-ui -p flighterctl
 .\target\debug\flighterctl.exe doctor         # 只读检查是否有已知厂商灯控进程在运行
 ```
 
-自动化 Mock 验收（29 项检查，含可选的真实 Slint UI 回调自测；不会碰 HID 或任务计划，发现已有 flighter-daemon 会中止）：
+自动化 Mock 验收（29 项检查，含可选的真实 Slint UI 回调自测；不会碰 HID 或自启项，发现已有 flighter-daemon 会中止）：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\acceptance-mock.ps1 -WithUi
@@ -78,7 +79,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\soak-mock.ps1 -B
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\uia-accessibility-check.ps1 -BinDir target\release
 ```
 
-Mock 模式不打开 HID，不读写任务计划，不修改厂商应用；同屏模式仍会读取本机桌面并计算真实采样色。
+Mock 模式不打开 HID，不读写自启项，不修改厂商应用；同屏模式仍会读取本机桌面并计算真实采样色。真实设备探针/自启需显式 `--allow-hardware` 或 `flighterctl autostart on|off`，厂商进程运行时探针拒绝打开设备。
 如果桌面合成器无法提供 OpenGL，可设置 `SLINT_BACKEND=winit-software` 使用软件渲染（本仓库的实窗截图即如此拍摄）。
 
 ## 本地构建
@@ -102,7 +103,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1
 ```
 
 - 输出在 `dist/`（已 gitignore）：`FLighter-<version>-win64-portable.zip`、`SHA256SUMS.txt`，以及（当 ISCC.exe 可用时）`FLighter-<version>-win64-setup.exe`。
-- 安装器定义在 `packaging/flighter.iss`：每用户安装到 `%LOCALAPPDATA%\Programs\FLighter`、不需要管理员；安装器**不**启用自启，自启仍是应用内显式开关（每用户计划任务 `FLighter`）。卸载保留 `%LOCALAPPDATA%\FLighter` 中的用户配置。
+- 安装器定义在 `packaging/flighter.iss`：每用户安装到 `%LOCALAPPDATA%\Programs\FLighter`、不需要管理员；安装器**不**启用自启，自启仍是应用内显式开关（HKCU Run 独立值 `FLighter`）。卸载保留 `%LOCALAPPDATA%\FLighter` 中的用户配置。
 - 应用图标 `assets/flighter.ico` 为本项目自制，用于安装器与快捷方式。
 - 打包脚本只用 debug 二进制冒烟测试过；本机未安装 Inno Setup，安装器尚未编译/安装测试。真实硬件验收与发布门禁见 [docs/RELEASE_ACCEPTANCE.md](docs/RELEASE_ACCEPTANCE.md)。
 

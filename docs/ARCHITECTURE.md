@@ -4,7 +4,8 @@ Status: accepted for v1, 2026-12-30; implementation notes updated for M2. See [A
 
 ## Implementation status (2026-12-30)
 
-- **Implemented and unit-tested:** protocol framing/checksums/section encoder/device-info parser (`flighter-core`), mock transport and device session (`flighter-device`), config schema/atomic store/recovery, schedule evaluator, linear-light colour pipeline, audio DSP and renderers, named-pipe IPC with current-user DACL, native SetupAPI HID transport (compiled, never opened in this phase), DXGI Desktop Duplication + D3D11 compute-shader zone sampler with GDI seed for a static desktop, WASAPI loopback/microphone worker, per-user logon task command builder, hidden platform window for session lock and power broadcasts, daemon engine reconciler, Slint native UI and `flighterctl`.
+- **Implemented and unit-tested:** protocol framing/checksums/section encoder/device-info parser (`flighter-core`), mock transport and device session (`flighter-device`), config schema/atomic store/recovery, schedule evaluator, linear-light colour pipeline, audio DSP and renderers, named-pipe IPC with current-user DACL, native SetupAPI HID transport, DXGI Desktop Duplication + D3D11 compute-shader zone sampler with GDI seed/fallback, WASAPI loopback/microphone worker, HKCU Run autostart, hidden platform window for session lock and power broadcasts, daemon engine reconciler, Slint native UI and `flighterctl` (including the guarded hardware probe).
+- **Hardware-verified on 2026-12-30 (model 000603, firmware 1.9.4, 63 LEDs, ≤20% brightness):** HID reports are 65 bytes (report ID 0 + 64 data bytes); `readDeviceInfo` returns 000603/63/1.9.4/UUID `(matches vendor config)`; static `0x86` sections, `0x87` brightness and `0x97`×4 + black off work; screen sync accepts **SC frames (action 0x80) with five-byte section groups** (default `SyncEncoding::Sections`) and follows desktop colours; WASAPI loopback drives audio mode and reports silence correctly; static state survives a daemon kill/restart; HKCU Run autostart toggles on/off.
 - **Capture fallback (round 4, optimized round 5):** if Desktop Duplication is created but delivers no frame within 1.2 s, the capture worker enters an adaptive GDI thumbnail polling mode (50 ms interval while content changes, 500 ms when idle; emits only changed frames; 8-bit sRGB tolerance 3/255) and returns to pure DXGI as soon as a DXGI frame arrives. The fallback keeps one reusable GDI memory DC + 128×72 BGRA DIB (`GdiSampler`, freed on drop), stretches the monitor once per poll with `COLORONCOLOR` (nearest-neighbor is sufficient because each LED zone averages many thumbnail pixels in linear light), and averages zones in `samples_from_thumbnail`. While in fallback the DXGI acquire timeout is derived from the time left until the next GDI poll (clamped to 4..50 ms) so the worker neither busy-spins between polls nor delays a real DXGI frame. This makes screen sync work on hosts whose virtual/remote display adapter accepts `DuplicateOutput` but never delivers present events. `CaptureEvent::Fallback` updates `runtime.capture_backend`; `scripts/capture-animation-check.ps1` verifies change-driven frames with a topmost animated window.
 - **Implemented after the first merge:** read-only vendor conflict detection (`flighter-win::conflict`, ToolHelp process-name snapshot checked before any live HID open; `flighterctl doctor`), an automated mock acceptance harness (`scripts/acceptance-mock.ps1`), tabbed Slint settings, single-threaded UI pipe polling with bounded connect retry, daemon engine unit tests, portable packaging/Inno Setup definition, HDR/高位深 desktop format rejection in the capture path (`check_desktop_format`: only 8-bit SDR BGRA8/RGBA8 are sampled; FP16 scRGB and 10-bit formats fail with an explicit message), and Slint accessibility roles/labels/actions on all custom controls, verified out-of-process by `scripts/uia-accessibility-check.ps1` (35 assertions on debug and release builds: Button/Slider/CheckBox roles and names, Invoke/RangeValue/Toggle patterns, daemon state sync).
 - **Deliberately deferred:** HDR duplication formats and tone mapping, rotated displays, letterbox detection, renderer fallback other than the explicit Slint software backend, localization strings beyond zh-CN, release packaging, and every real-hardware behavior check. The descriptions below are the target design; where they say "fall back" or "detect", treat that as not yet implemented unless listed above.
@@ -25,7 +26,7 @@ Status: accepted for v1, 2026-12-30; implementation notes updated for M2. See [A
 | `flighter-ui` | Slint window, commands, live snapshot rendering | On window close the process exits; tray remains in daemon |
 | `flighterctl` | Diagnostics, mock replay, controlled hardware probes and acceptance scripts | On demand |
 
-The daemon is a normal user-session process, not a Windows service in session 0: screen capture, WASAPI and tray need the interactive session. Autostart uses a per-user Task Scheduler logon task.
+The daemon is a normal user-session process, not a Windows service in session 0: screen capture, WASAPI and tray need the interactive session. Autostart uses the per-user HKCU Run value `FLighter` (no admin, separate from the vendor's Run entry).
 
 ## Crates
 
@@ -33,7 +34,7 @@ The daemon is a normal user-session process, not a Windows service in session 0:
 |---|---|---|
 | `flighter-core` | Pure | Protocol frames, capability model, Desired/Actual state machine, schedule evaluation, linear-light colour math, audio feature/mapping math, config schema and migrations |
 | `flighter-device` | Transport | HID I/O behind a trait, mock fault injection, chunk writer, frame pacing, reconnect policy, device info parser |
-| `flighter-win` | Windows | DXGI/D3D11 capture, WASAPI loopback/capture, power/session/display events, Task Scheduler autostart, paths/logs, named pipe transport, single instance |
+| `flighter-win` | Windows | DXGI/D3D11 capture, WASAPI loopback/capture, power/session/display events, HKCU Run autostart, paths/logs, named pipe transport, single instance |
 | `flighter-daemon` | Orchestration | Owns all mutable engine state; runs controller/reconciler loop; serializes all HID writes; serves IPC; owns tray |
 | `flighter-ui` | Presentation | Slint view + view model; no hardware or OS capture code |
 | `flighterctl` | Operations | Dry-run diagnostics, recorded replay, guarded low-light hardware probes |
@@ -52,8 +53,8 @@ Hot paths must not allocate per frame. That property is enforced with tests usin
 
 - Primary backend: **DXGI Desktop Duplication** with **D3D11**. Create the duplication output with SDR and HDR formats where supported, map each monitor by stable device path/LUID, and read colour-space metadata per frame.
 - **GPU sampling:** a compute shader evaluates the physical LED zones (area-weighted) into a tiny readback texture. For 63 LEDs, CPU readback is about 63 linear RGBA samples, not a full screenshot.
-- **HDR/SDR:** decode sRGB EOTF for SDR; map scRGB/HDR values to linear SDR with a documented tone curve before the same pipeline. Unsupported formats fall back to the SDR duplication path.
-- **Letterbox:** estimate content bounds from row/column luminance at low resolution, with hysteresis, so black bars are excluded without flickering on dark scenes. This is disabled when bounds are unstable. Bottom-edge taskbar behaviour is configurable.
+- **HDR/SDR:** only 8-bit SDR (BGRA8/RGBA8) is sampled today; HDR/10-bit desktop formats are rejected with an explicit error (HDR tone mapping is not implemented yet).
+- **Letterbox:** not implemented yet; `ignore_black_bars` is stored in config for a future implementation.
 - **Colour order:** linear-light area average → time smoothing (real `dt`, zero means immediate) → black point/saturation → white balance → output encoding and power limiter. The default power limiter caps R+G+B at 255 per LED.
 - **Lifecycle:** handle access loss, resolution/rotation/DPI changes, monitor add/remove, display sleep, lock screen, HDR toggle and resume. GDI is the fallback only when duplication cannot initialize; Windows Graphics Capture is not added unless a required scenario proves it necessary.
 - **Hardware limits:** a small GPU→CPU pipeline budget and an explicit send budget prevent queue growth. Protected/DRM content remains black by OS design and is documented, not bypassed.
@@ -85,8 +86,8 @@ Hot paths must not allocate per frame. That property is enforced with tests usin
 
 ## Autostart and packaging
 
-- Per-user Task Scheduler logon task, normal privileges, 10-second delay, restart on failure, single instance. No admin, no HKCU Run write.
-- Installer: per-user Inno Setup; portable zip also provided. Uninstall removes binaries, shortcuts and the task; config removal is a separate, explicit user choice.
+- Per-user HKCU Run value `FLighter` -> `"<daemon.exe>" --background`, normal privileges, single instance. No admin; the vendor's own Run value is never modified.
+- Installer: per-user Inno Setup; portable zip also provided. Uninstall removes binaries and shortcuts (the explicit in-app autostart entry is removed from HKCU Run if present); config removal is a separate, explicit user choice.
 - Builds are unsigned until a signing certificate is available; releases document the SmartScreen prompt. No silent auto-update in v1.
 
 ## UI

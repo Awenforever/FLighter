@@ -3,17 +3,21 @@
 Status: living document. Items marked **Done** have reproducible evidence in
 this repository (unit tests, the mock acceptance script or CI). Items marked
 **Pending** require either an explicit hardware test window from the owner or
-additional implementation. A 1.0 tag is not created until every Pending item
-is resolved or explicitly waived in writing.
+additional implementation. The owner granted lighting-test authorization on
+2026-12-30; hardware validation started that day at ≤20% brightness with the
+vendor DX Light application closed after backing up its config and HKCU Run key.
+A 1.0 tag is not created until every Pending item is resolved or explicitly
+waived in writing.
 
 ## 1. Reproducible automated checks (no hardware required)
 
 | Item | How | Status |
 |---|---|---|
 | Formatting, clippy (-D warnings), unit tests, release build | CI workflow `check` on windows-latest | **Done** (green on main) |
-| Core logic (protocol, colour, layout, config, schedules, audio DSP) | `cargo test --workspace` (core 65 tests) | **Done** |
+| Core logic (protocol, colour, layout, config, schedules, audio DSP) | `cargo test --workspace` (core 66 tests, including the observed 1.9.4 readDeviceInfo response) | **Done** |
 | Mock transport + device session | device crate tests (8) | **Done** |
-| Windows layer (storage recovery, IPC pipe, conflict detection, audio analyzer, autostart command quoting, desktop format guard, frame-change helper, window smoke) | flighter-win tests (22 passed + 1 ignored desktop capture smoke) | **Done** |
+| Windows layer (storage recovery, IPC pipe, conflict detection, audio analyzer, HKCU Run autostart helpers, desktop format guard, frame-change helper, window smoke) | flighter-win tests (23 passed + 1 ignored desktop capture smoke) | **Done** |
+| Hardware probe / autostart CLI helpers | `cargo test -p flighterctl` (4 tests: brightness cap, RB/SC stream layout, status-report parsing) | **Done** |
 | Daemon engine state machine (mode/power/brightness/colour, lock, suspend/resume, config normalization, schedule boundary and manual override) | `cargo test -p flighter-daemon` (5) | **Done** |
 | End-to-end mock daemon + UI callbacks | `scripts/acceptance-mock.ps1 -WithUi` (29 checks) | **Done** |
 | Windows UI Automation accessibility (out-of-process pattern driving) | `scripts/uia-accessibility-check.ps1` (35 checks: roles/names for mode buttons, sliders, tabs, colour swatches, checkboxes; Invoke/RangeValue/Toggle actions reach the daemon; UI reflects the daemon snapshot; mock device only) | **Done locally**: 35/35 on release and debug, repeated runs. Real screen-reader speech (Narrator/NVDA), keyboard-only physical walkthrough and real-device UI flow still pending |
@@ -25,28 +29,28 @@ is resolved or explicitly waived in writing.
 | Portable zip packaging | `scripts/package.ps1` | **Done locally**: FLighter-0.1.0-win64-portable.zip (8,755,565 bytes, SHA256 a432d559…50ec4) + SHA256SUMS.txt built from release binaries (gitignored `dist/`) |
 | Per-user installer compilation | `packaging/flighter.iss` via Inno Setup 6 | **Pending**: ISCC not installed on the dev host; compile and install/uninstall test still required |
 
-## 2. Hardware validation (blocked on explicit lighting authorization)
+## 2. Hardware validation (authorized 2026-12-30; ongoing)
 
-All items below require the owner's explicit low-light hardware test window.
-Until then FLighter stays in mock-only operation: no HID writes, vendor app
-untouched, no Task Scheduler changes.
+Target device: model 000603, firmware 1.9.4, 63 LEDs, UUID (matches vendor config).
+Hardware evidence is kept in the private project workspace (raw HID exchanges
+and phone-camera screenshots); public notes record only the conclusions.
 
 | Item | Acceptance | Status |
 |---|---|---|
-| Protocol confirmation on firmware 1.9.4 | Read device info (000603, 63 LEDs), confirm SC payload encoding (per-LED RGB vs sections), enter-sync handshake, 0xF1 acknowledgement semantics, safe frame rate/section ceiling using bounded low-brightness probes | **Pending authorization** |
-| Output report edge cases | Confirm real OutputReportByteLength/64-byte framing on the device (transport validates caps) | **Pending authorization** |
-| Static colour / brightness / power-off | Visual match against known swatches at low brightness; off sequence leaves strip dark | **Pending authorization** |
-| Screen sync | SDR: moving content reaches the strip at configured fps; static desktop holds the GDI seed; latency measured; HDR desktops are detected and refused with an explicit message (no silent wrong colour); rotated displays and black-bar letterbox detection are **not implemented** | **Pending authorization** (SDR); HDR/rotation **not implemented** |
-| Audio | System loopback and microphone each start only in audio mode; silence reports 安静中; four modes and four palettes switch live; exclusive-mode/device-loss errors are honest | **Pending authorization** |
-| Reconnect | Unplug/replug while active reconnects within a few seconds and reproduces the desired output | **Pending authorization** |
-| Lock/unlock | With default off-when-locked the strip goes dark on lock and restores on unlock; disabling the option keeps it lit | **Pending authorization** |
-| Sleep/resume | Suspend stops workers and marks output off without HID writes during suspend; resume reconnects, converges schedules once and restores output | **Pending authorization** |
-| Restart persistence | Kill/restart daemon restores mode, brightness, colour, layout and schedules; corrupt config recovers last-good | **Mock verified**; real device **pending** |
+| Protocol confirmation on firmware 1.9.4 | Read device info (000603, 63 LEDs), confirm SC payload encoding (per-LED RGB vs sections), enter-sync handshake (`0x0D`), `0xF1` status semantics, safe frame rate/section ceiling | **Mostly verified**: `readDeviceInfo` returns 000603/63/1.9.4/UUID (matches vendor config); screen sync accepts **SC frames action 0x80 with five-byte section groups** (per-LED-RGB and RB-prefixed variants rejected); no `0x0D` handshake needed; 15 fps probe and 30 fps live stream worked. Still pending: explicit max-section sweep and `0xF1` status cadence (no unsolicited input reports were observed during streaming). |
+| Output report edge cases | Confirm real OutputReportByteLength/framing on the device | **Verified**: InputReportByteLength=OutputReportByteLength=65; each report is report ID 0 + up to 64 frame bytes. Transport/tests updated from the earlier 64-byte assumption; WriteFile now succeeds. |
+| Static colour / brightness / power-off | Visual match against known swatches at low brightness; off sequence leaves strip dark | **Verified (visual, phone camera)**: static red/green/orange at 5–20%, 0x87 brightness, 0x97×4 + black sections leave the strip dark; daemon static mode and restart restore verified. |
+| Screen sync | SDR: moving content reaches the strip at configured fps; static desktop holds the GDI seed; latency measured; HDR desktops are detected and refused with an explicit message (no silent wrong colour); rotated displays and black-bar letterbox detection are **not implemented** | **SDR basic path verified on hardware**: live daemon in screen mode followed full-screen red→green changes (phone camera evidence, frames_sent increasing, no runtime errors). Latency/fps comparison, multi-monitor/rotation, HDR **not implemented** (HDR formats rejected explicitly). |
+| Audio | System loopback and microphone each start only in audio mode; silence reports 安静中; four modes and four palettes switch live; exclusive-mode/device-loss errors are honest | **Loopback verified on hardware**: WASAPI loopback opened on the Realtek render endpoint; `audio_no_signal=true` during silence, `false` during a sweep tone with changing live_leds and visible spectrum segment on the strip; returns to `true` after playback. Microphone source, all palettes/modes and device-loss cases still pending. |
+| Reconnect | Unplug/replug while active reconnects within a few seconds and reproduces the desired output | **Pending test** (not yet exercised) |
+| Lock/unlock | With default off-when-locked the strip goes dark on lock and restores on unlock; disabling the option keeps it lit | **Pending test** (not yet exercised) |
+| Sleep/resume | Suspend stops workers and marks output off without HID writes during suspend; resume reconnects, converges schedules once and restores output | **Pending test** (not yet exercised) |
+| Restart persistence | Kill/restart daemon restores mode, brightness, colour, layout and schedules; corrupt config recovers last-good | **Verified on hardware**: after setting static #FF6A3D at 20% and force-killing the daemon, a restart with the same data dir reconnected and re-lit the strip with the same state; layout/schedule restore and corrupt-config recovery remain unit+mock verified. |
 | Schedules | Real minute boundary fires once; misses during sleep apply only the latest outcome; manual override survives until the next boundary | **Unit + mock verified**; real clock **pending** |
-| Autostart | Toggling in UI registers/removes per-user Task Scheduler task `FLighter` (ONLOGON, delayed, LIMITED); next logon starts daemon background; no admin prompt | **Pending authorization** (never invoked without hardware/opt-in) |
-| Vendor conflict & takeover | With DX Light running, live mode refuses and explains; after owner exits it, FLighter connects; backups of vendor config and HKCU Run exist; rollback steps verified | Detection **read-only verified** (doctor sees DX Light.exe); takeover **pending authorization** |
-| 8-hour soak | Memory/CPU bounded, no frame queue growth, no stuck state across lock/sleep/display changes | **Pending authorization** |
-| Performance comparison | Release-build memory/CPU/latency vs vendor Electron 3.7.21 and at least one open-source reference under identical content | **Pending authorization** |
+| Autostart | Toggling in UI registers/removes a per-user logon entry; next logon starts daemon background; no admin prompt | **Mechanism verified**: HKCU Run value `FLighter` (`"<daemon.exe>" --background`) is created and removed by `flighterctl autostart on/off` and daemon sync; vendor Run value untouched. Actual next-logon start still to be confirmed after a reboot. (Task Scheduler/schtasks proved unreliable in this environment, so the implementation moved to HKCU Run.) |
+| Vendor conflict & takeover | With DX Light running, live mode refuses and explains; after owner exits it, FLighter connects; backups of vendor config and HKCU Run exist; rollback steps verified | Detection **verified read-only** (doctor sees DX Light.exe); after backing up vendor config + HKCU Run and exiting vendor DX Light, FLighter connected and controlled the strip; rollback by restarting DX Light still to be confirmed at handoff. |
+| 8-hour soak | Memory/CPU bounded, no frame queue growth, no stuck state across lock/sleep/display changes | **Pending** (not yet run; short 120 s mock soak passed) |
+| Performance comparison | Release-build memory/CPU/latency vs vendor Electron 3.7.21 and at least one open-source reference under identical content | **Pending** (not yet measured) |
 
 ## 3. Release checklist (after hardware acceptance)
 
