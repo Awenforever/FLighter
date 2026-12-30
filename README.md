@@ -72,6 +72,8 @@ cargo build -p flighter-daemon -p flighter-ui -p flighterctl
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\acceptance-mock.ps1 -WithUi
 # 用一个置顶动画窗口验证同屏采集真的跟随桌面变化（Mock 设备，无 HID）
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\capture-animation-check.ps1 -BinDir target\release
+# 短时浸泡：每 6 秒轮换 静态/同屏/拾音/关闭，采样内存/CPU/错误并检查无持续增长（Mock 设备）
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\soak-mock.ps1 -BinDir target\release -Seconds 120
 ```
 
 Mock 模式不打开 HID，不读写任务计划，不修改厂商应用；同屏模式仍会读取本机桌面并计算真实采样色。

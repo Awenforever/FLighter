@@ -870,11 +870,21 @@ pub fn spawn_capture_worker(
                         let mut last_gdi_poll = Instant::now() - Duration::from_secs(5);
                         let mut last_change = Instant::now() - Duration::from_secs(5);
                         while !stop.load(Ordering::Relaxed) {
-                            // While in fallback, poll DXGI only briefly so the
-                            // adaptive GDI cadence is not throttled by the
-                            // Duplication timeout, yet a real DXGI frame still
-                            // takes over immediately.
-                            let acquire_timeout = if fallback_active { 8 } else { 100 };
+                            // While in fallback, wait only as long as the time
+                            // left until the next GDI poll (capped at 50 ms) so
+                            // the worker does not busy-spin between polls, yet
+                            // a real DXGI frame still takes over immediately.
+                            let interval = if last_change.elapsed() < Duration::from_millis(1500) {
+                                Duration::from_millis(50)
+                            } else {
+                                Duration::from_millis(500)
+                            };
+                            let acquire_timeout = if fallback_active {
+                                let remaining = interval.saturating_sub(last_gdi_poll.elapsed());
+                                remaining.as_millis().clamp(4, 50) as u32
+                            } else {
+                                100
+                            };
                             match sampler.acquire(acquire_timeout) {
                                 Ok(Some(frame)) => {
                                     if fallback_active {
@@ -896,13 +906,6 @@ pub fn spawn_capture_worker(
                                                 Instant::now() - Duration::from_millis(1600);
                                             emit(CaptureEvent::Fallback { active: true });
                                         }
-                                        let interval = if last_change.elapsed()
-                                            < Duration::from_millis(1500)
-                                        {
-                                            Duration::from_millis(50)
-                                        } else {
-                                            Duration::from_millis(500)
-                                        };
                                         if last_gdi_poll.elapsed() >= interval
                                             && let Some(gdi) = gdi_sampler.as_ref()
                                         {
