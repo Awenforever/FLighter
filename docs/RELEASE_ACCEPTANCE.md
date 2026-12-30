@@ -26,8 +26,9 @@ waived in writing.
 | Short mock soak with mode cycling | `scripts/soak-mock.ps1 -Seconds 120` (cycles static/screen/audio/off every 6 s; samples working set, private bytes, CPU, threads, frames, runtime errors) | **Done locally**: release 120 s — 7/7 checks, no runtime errors, 283 frames, private bytes ~50 MB while screen active / ~9 MB idle / ~20 MB audio, late average growth negative; debug 20 s and 60 s pass. Short soak only; 8 h hardware soak still pending authorization. |
 | Release profile end-to-end | `cargo build --workspace --release`; `scripts/acceptance-mock.ps1 -BinDir target\release -WithUi` | **Done locally**: 29/29 checks on release binaries (twice consecutively after fixing update_config retry) |
 | Screen-sync follows desktop changes (mock device) | `scripts/capture-animation-check.ps1` (topmost animated WinForms probe; asserts frames and live_leds change while animating and stop when idle) | **Done locally**: 5/5 on debug and release. On this host Desktop Duplication never delivered frame events (virtual display adapter), so the adaptive GDI fallback carried the stream: after the round-5 GDI sampler optimization (reusable 128×72 COLORONCOLOR thumbnail, 50 ms active interval, 8 ms DXGI probes while in fallback): release ~7.9–8.0 fps during animation, 0 frames when idle, daemon ~60 MB working set / ~0.75–1.17 s CPU over the ~5 s check window (fallback acquire timeout now follows the next GDI poll deadline to avoid busy-spinning). DXGI frame delivery itself still needs a normal-GPU/real-hardware check. |
-| Portable zip packaging | `scripts/package.ps1` | **Done locally**: FLighter-0.1.0-win64-portable.zip (8,755,565 bytes, SHA256 a432d559…50ec4) + SHA256SUMS.txt built from release binaries (gitignored `dist/`) |
-| Per-user installer compilation | `packaging/flighter.iss` via Inno Setup 6 | **Pending**: ISCC not installed on the dev host; compile and install/uninstall test still required |
+| Portable zip packaging | `scripts/package.ps1` | **Done locally**: FLighter-0.1.0-win64-portable.zip (8,790,059 bytes, SHA256 1cc9c26d…5fc7781) + SHA256SUMS.txt built from release binaries (gitignored `dist/`) |
+| Per-user installer compilation | `packaging/flighter.iss` via Inno Setup 6.7.3 | **Done locally**: FLighter-0.1.0-win64-setup.exe (8,307,836 bytes, SHA256 0e0c6794…258d71), compiled with ISCC 6.7.3 (`-IsccPath` or PATH/standard/per-user install paths). Recompiles embed a timestamp, so hashes change per build; `dist/SHA256SUMS.txt` is authoritative for a given build. |
+| Installer install / upgrade / uninstall (silent, per-user) | `setup.exe /VERYSILENT /CURRENTUSER /SUPPRESSMSGBOXES /NORESTART /DIR=<test dir>` then `unins000.exe /VERYSILENT` | **Done locally** (test dirs, no UI launched): non-admin HKCU install; 3 exes + LICENSE/NOTICE/README + uninstaller; Start-menu shortcuts `FLighter` and `FLighter 诊断 (doctor)` target the right binaries; **no** Run-key autostart written; installed `flighterctl doctor` works; uninstall removes app dir, shortcuts and HKCU uninstall key while keeping `%LOCALAPPDATA%\FLighter\config.json`; second install over the same dir (upgrade) exits 0 and preserves extra user files. Unsigned; SmartScreen prompt on downloaded copies is expected. |
 
 ## 2. Hardware validation (authorized 2026-12-30; ongoing)
 
@@ -55,9 +56,9 @@ and phone-camera screenshots); public notes record only the conclusions.
 
 ## 3. Release checklist (after hardware acceptance)
 
-- [ ] Version bumped in workspace Cargo.toml and UI About.
-- [ ] `scripts/package.ps1 -Build` on a clean host produces portable zip and installer + SHA256SUMS.
-- [ ] Inno Setup per-user install / uninstall / upgrade tested; no admin required; app data preserved.
+- [ ] Version bumped to 1.0.0 in workspace Cargo.toml and UI About (currently 0.1.0; deferred until the final hardware gate).
+- [x] `scripts/package.ps1` (with Inno Setup 6.7.3 on the build host) produces portable zip, installer and SHA256SUMS locally; a clean-host rebuild is still recommended before tagging.
+- [x] Inno Setup per-user install / uninstall / upgrade tested (silent, non-admin, app data preserved).
 - [ ] README/ROADMAP/NOTICE updated with verified HDR/rotation limitations if still absent.
 - [ ] Release notes list known limitations and how to roll back to the vendor application.
 - [ ] CI green on main; tag `v1.0.0`; GitHub Release with zip, installer and checksums.

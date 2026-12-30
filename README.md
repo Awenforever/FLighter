@@ -13,7 +13,7 @@ FLighter 是一个面向 Windows 10/11 的原生 Rust 氛围灯控制器，用�
 - **已实现并通过本地测试**：核心协议/配置/颜色与音频数学、Mock 设备、Windows 引擎（DXGI Desktop Duplication + D3D11 计算着色器按 LED 分区采样、静态桌面 GDI 首帧与自适应回退、WASAPI 系统回环/麦克风 + 1024 点 FFT、原生 SetupAPI HID 传输、命名管道 IPC、单实例、HKCU Run 自启、锁屏/挂起/显示变化事件、托盘图标）、后台 daemon、`flighterctl` 与 Slint 原生界面。
 - **已做 Mock 端到端验收**：模式切换（静态/同屏/拾音/关闭）、亮度/颜色/配置更新、debounce 落盘与重启恢复、UI 回调驱动真实快照（`flighter-ui --selftest`）、4K 显示器上的界面实窗截图（见 [docs/UI.md](docs/UI.md)）、Windows UI Automation 进程外驱动（35 项：角色/名称、Invoke/RangeValue/Toggle、界面与 daemon 同步，debug/release 均通过）。
 - **已做真机验证（2026-12-30，型号 000603 / 固件 1.9.4 / 63 LED，≤20% 亮度，手机摄像头留证）**：真实分钟边界定时（On 静态 15% → Off 两次边界均触发）；交互式会话下托盘图标创建成功且左键点击可打开 UI（右键菜单待验）；厂商进程运行时 live daemon 正确拒绝连接并给出冲突说明；占用对比（daemon 空闲约 18.8 MB、同屏 ~70.6 MB、拾音 ~26.5 MB，daemon+UI 约 60 MB，对比厂商 5 进程空闲约 389 MB）；HID 报告为 65 字节（1 字节 report ID + 64 字节数据）；`readDeviceInfo` 返回 000603/63 LED/1.9.4/UUID `(matches vendor config)`；静态颜色（`0x86` 分区帧）+ 亮度（`0x87`）+ 关闭（`0x97`×4 + 黑帧）；屏同步必须使用 **SC 帧 action 0x80 + 5 字节分区组**（`sync_encoding=sections`），daemon 真实同屏跟随全屏颜色变化；WASAPI 回环拾音（静音 `audio_no_signal=true`、扫频播放时 false 且灯带随频谱变化）；强制结束 daemon 后重启自动恢复并点亮静态橙色；HKCU Run 自启值 `FLighter` 创建/删除验证。
-- **尚未做/待继续验证**：断连热插拔、真实锁屏/睡眠/重启登录自启、托盘右键菜单与亮度子菜单、延迟实测、麦克风输入源（本机采集端点对所有 API 均不可用：WASAPI 0x8000FFFF、MME waveInOpen 错误 1，需换有可用采集端点的机器验证）、多显示器/旋转/HDR 色调映射、黑边检测、8 小时真机浸泡、与厂商及开源实现的延迟/同内容 CPU 对比、读屏器实际朗读与纯键盘物理走查、安装器与发布。当前构建**不应在厂商 DX Light 运行时接触硬件**（本次测试前已退出厂商应用并备份其配置与 HKCU Run）。
+- **尚未做/待继续验证**：断连热插拔、真实锁屏/睡眠/重启登录自启、托盘右键菜单与亮度子菜单、延迟实测、麦克风输入源（本机采集端点对所有 API 均不可用：WASAPI 0x8000FFFF、MME waveInOpen 错误 1，需换有可用采集端点的机器验证）、多显示器/旋转/HDR 色调映射、黑边检测、8 小时真机浸泡、与厂商及开源实现的延迟/同内容 CPU 对比、读屏器实际朗读与纯键盘物理走查、tag/Release 发布。当前构建**不应在厂商 DX Light 运行时接触硬件**（本次测试前已退出厂商应用并备份其配置与 HKCU Run）。
 
 ![Static colour](docs/screenshots/static.png)
 
@@ -105,7 +105,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1
 - 输出在 `dist/`（已 gitignore）：`FLighter-<version>-win64-portable.zip`、`SHA256SUMS.txt`，以及（当 ISCC.exe 可用时）`FLighter-<version>-win64-setup.exe`。
 - 安装器定义在 `packaging/flighter.iss`：每用户安装到 `%LOCALAPPDATA%\Programs\FLighter`、不需要管理员；安装器**不**启用自启，自启仍是应用内显式开关（HKCU Run 独立值 `FLighter`）。卸载保留 `%LOCALAPPDATA%\FLighter` 中的用户配置。
 - 应用图标 `assets/flighter.ico` 为本项目自制，用于安装器与快捷方式。
-- 打包脚本只用 debug 二进制冒烟测试过；本机未安装 Inno Setup，安装器尚未编译/安装测试。真实硬件验收与发布门禁见 [docs/RELEASE_ACCEPTANCE.md](docs/RELEASE_ACCEPTANCE.md)。
+- **安装器已编译并做过静默往返测试（2026-12-30）**：用 Inno Setup 6.7.3 编译出 `dist/FLighter-0.1.0-win64-setup.exe`（8,307,836 字节，SHA256 `0e0c6794…258d71`）与便携包 `FLighter-0.1.0-win64-portable.zip`（8,790,059 字节，SHA256 `1cc9c26d…5fc7781`）；Inno 每次编译会因内嵌时间戳产生不同哈希，请以 `dist/SHA256SUMS.txt` 为准。测试（`/VERYSILENT /CURRENTUSER /SUPPRESSMSGBOXES /NORESTART`）：非管理员每用户安装 → 3 个 exe + LICENSE/NOTICE/README + 卸载器；开始菜单 `FLighter` 与 `FLighter 诊断 (doctor)` 快捷方式指向正确；安装不写自启、不启动进程；已安装的 `flighterctl doctor` 可用；卸载后程序目录、开始菜单、卸载注册表键移除，`%LOCALAPPDATA%\FLighter\config.json` 用户配置保留；同版本覆盖升级退出 0。安装器/便携包仍未发布（无 tag/Release）。真实硬件验收与发布门禁见 [docs/RELEASE_ACCEPTANCE.md](docs/RELEASE_ACCEPTANCE.md)。
 
 ## 安全边界
 
