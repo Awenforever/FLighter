@@ -7,6 +7,8 @@
 
 use std::fmt;
 use std::mem::size_of;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use flighter_core::ipc::{MAX_MESSAGE_BYTES, Request, Response};
 use windows::Win32::Foundation::{
@@ -196,26 +198,47 @@ pub struct PipeClient {
     handle: PipeHandle,
 }
 
+/// CreateFileW error code for ERROR_PIPE_BUSY (all pipe instances are busy).
+const HRESULT_PIPE_BUSY: i32 = 0x8007_00E7_u32 as i32;
+
 impl PipeClient {
-    /// Connect to a running daemon. Fails immediately when the daemon is absent
-    /// or still transitioning between clients.
+    /// Connect to a running daemon, retrying briefly while the single-client
+    /// pipe is transitioning between clients (ERROR_PIPE_BUSY). An absent
+    /// daemon still fails immediately with ERROR_FILE_NOT_FOUND.
     pub fn connect() -> Result<Self, PipeError> {
+        Self::connect_with_timeout(Duration::from_millis(400))
+    }
+
+    /// Connect with an explicit busy-retry budget (used by tests and the UI).
+    pub fn connect_with_timeout(timeout: Duration) -> Result<Self, PipeError> {
         let name = wide(PIPE_NAME);
-        let handle = unsafe {
-            CreateFileW(
-                PCWSTR::from_raw(name.as_ptr()),
-                FILE_GENERIC_READ.0 | FILE_GENERIC_WRITE.0,
-                FILE_SHARE_NONE,
-                None,
-                OPEN_EXISTING,
-                FILE_ATTRIBUTE_NORMAL,
-                None,
-            )
+        let deadline = Instant::now() + timeout;
+        loop {
+            let attempt = unsafe {
+                CreateFileW(
+                    PCWSTR::from_raw(name.as_ptr()),
+                    FILE_GENERIC_READ.0 | FILE_GENERIC_WRITE.0,
+                    FILE_SHARE_NONE,
+                    None,
+                    OPEN_EXISTING,
+                    FILE_ATTRIBUTE_NORMAL,
+                    None,
+                )
+            };
+            match attempt {
+                Ok(handle) => {
+                    return Ok(Self {
+                        handle: PipeHandle(handle),
+                    });
+                }
+                Err(error) if error.code().0 == HRESULT_PIPE_BUSY && Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(error) => {
+                    return Err(PipeError::Io(format!("connect to daemon: {error}")));
+                }
+            }
         }
-        .map_err(|error| PipeError::Io(format!("connect to daemon: {error}")))?;
-        Ok(Self {
-            handle: PipeHandle(handle),
-        })
     }
 
     /// Send one request and wait for its response.
@@ -301,10 +324,50 @@ fn read_frame(handle: HANDLE) -> Result<Vec<u8>, PipeError> {
 mod tests {
     use super::*;
     use flighter_core::ipc::StateSnapshot;
+    use std::sync::Mutex;
     use std::thread;
+
+    // All tests share the single production pipe name; serialize them.
+    static PIPE_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn client_connect_retries_while_pipe_is_busy() {
+        let _guard = PIPE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let server = PipeServer::bind().expect("bind test pipe");
+        let join = thread::spawn(move || {
+            // First client is served while the second connect starts and hits
+            // ERROR_PIPE_BUSY until the server disconnects and re-listens.
+            server.wait_for_client().expect("accept first client");
+            let _ = server.read_request().expect("read first request");
+            server
+                .write_response(&Response::state(StateSnapshot::empty()))
+                .expect("write first response");
+            thread::sleep(Duration::from_millis(90));
+            server.disconnect();
+            server.wait_for_client().expect("accept second client");
+            let request = server.read_request().expect("read second request");
+            assert_eq!(request, Request::GetState);
+            server
+                .write_response(&Response::state(StateSnapshot::empty()))
+                .expect("write second response");
+            server.disconnect();
+        });
+        let first =
+            PipeClient::connect_with_timeout(Duration::from_millis(400)).expect("first connect");
+        let _ = first.request(&Request::GetState).expect("first request");
+        let second = thread::spawn(move || {
+            PipeClient::connect_with_timeout(Duration::from_millis(600))
+                .expect("second connect retries through busy")
+        });
+        let second = second.join().expect("second connect thread");
+        let _ = second.request(&Request::GetState).expect("second request");
+        drop(first);
+        join.join().expect("server thread");
+    }
 
     #[test]
     fn pipe_roundtrips_a_request_and_response() {
+        let _guard = PIPE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let server = PipeServer::bind().expect("bind test pipe");
         let join = thread::spawn(move || {
             server.wait_for_client().expect("accept client");
