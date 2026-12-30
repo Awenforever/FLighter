@@ -29,7 +29,7 @@ FLighter 是一个面向 Windows 10/11 的原生 Rust 氛围灯控制器，用�
 
 ## 能力与实现状态
 
-- **同屏（SDR 已实现，HDR 未完成但已显式拒绝）**：DXGI Desktop Duplication + D3D11 计算着色器在线性光下平均 8×8 分区，CPU 只读取 63 个 RGBA32F 像素；静态桌面用 GDI 缩略首帧补种；最新帧覆盖，帧预算上限 30 fps（Mock 可到 60）。采集每帧检查桌面纹理格式：仅接受 8 位 SDR（BGRA8/RGBA8）；遇到 HDR/高位深桌面（FP16 scRGB、10-bit）返回明确错误并提示切回 SDR，不会把线性 scRGB 当 sRGB 静默偏色。
+- **同屏（SDR 已实现，HDR 未完成但已显式拒绝）**：DXGI Desktop Duplication + D3D11 计算着色器在线性光下平均 8×8 分区，CPU 只读取 63 个 RGBA32F 像素；静态桌面用 GDI 缩略首帧补种；最新帧覆盖，帧预算上限 30 fps（Mock 可到 60）。采集每帧检查桌面纹理格式：仅接受 8 位 SDR（BGRA8/RGBA8）；遇到 HDR/高位深桌面（FP16 scRGB、10-bit）返回明确错误并提示切回 SDR，不会把线性 scRGB 当 sRGB 静默偏色。**兼容回退**：若 DuplicateOutput 成功但 1.2 秒内没有交付任何 DXGI 帧（某些虚拟/远程显示适配器会如此），采集自动切到自适应 GDI 缩略轮询（变化中约 15 fps、静止时 2 fps，仅变化时出帧），并在 DXGI 恢复出帧后自动退回；状态中 capture_backend 会显示“+ GDI 自适应轮询回退”。
 - **拾音（已实现）**：WASAPI 系统输出回环或麦克风；1024 点 Hann FFT、512 hop、16 个对数频带、RMS、谱质心、spectral-flux onset、立体声平衡；频谱/律动/流动/电平四种模式与四套调色板；静音超时喂零，显示“安静中”。
 - **静态颜色与关闭（已实现）**：在线性光下统一计算亮度、饱和度、伽马、白平衡与功耗上限。
 - **可靠持久化（已实现）**：`%LOCALAPPDATA%\FLighter\config.json` + `config.last-good.json`，原子写、损坏恢复副本、versioned schema 逐字段默认；`FLIGHTER_DATA_DIR` 或 `--data-dir` 可重定向。
@@ -70,6 +70,8 @@ cargo build -p flighter-daemon -p flighter-ui -p flighterctl
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\acceptance-mock.ps1 -WithUi
+# 用一个置顶动画窗口验证同屏采集真的跟随桌面变化（Mock 设备，无 HID）
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\capture-animation-check.ps1 -BinDir target\release
 ```
 
 Mock 模式不打开 HID，不读写任务计划，不修改厂商应用；同屏模式仍会读取本机桌面并计算真实采样色。

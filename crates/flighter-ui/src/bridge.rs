@@ -634,11 +634,12 @@ pub fn wire_callbacks(window: &MainWindow, send: fn(&Weak<MainWindow>, Request))
 
 fn update_config(weak: &Weak<MainWindow>, mutate: impl FnOnce(&mut Config)) {
     let Some(ui) = weak.upgrade() else { return };
-    let Ok(client) = flighter_win::ipc::PipeClient::connect() else {
+    let Some(client) = crate::connect_retry(12, 25) else {
         set_disconnected(&ui);
         return;
     };
     let Ok(Response::State { state, .. }) = client.request(&Request::GetState) else {
+        eprintln!("config update could not read current state");
         return;
     };
     let mut config = state.config.clone();
