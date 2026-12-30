@@ -30,6 +30,7 @@ waived in writing.
 | Portable zip packaging | `scripts/package.ps1` | **Done locally**: FLighter-0.1.0-win64-portable.zip (8,790,059 bytes, SHA256 1cc9c26d…5fc7781) + SHA256SUMS.txt built from release binaries (gitignored `dist/`) |
 | Per-user installer compilation | `packaging/flighter.iss` via Inno Setup 6.7.3 | **Done locally**: FLighter-0.1.0-win64-setup.exe (8,307,836 bytes, SHA256 0e0c6794…258d71), compiled with ISCC 6.7.3 (`-IsccPath` or PATH/standard/per-user install paths). Recompiles embed a timestamp, so hashes change per build; `dist/SHA256SUMS.txt` is authoritative for a given build. |
 | Installer install / upgrade / uninstall (silent, per-user) | `setup.exe /VERYSILENT /CURRENTUSER /SUPPRESSMSGBOXES /NORESTART /DIR=<test dir>` then `unins000.exe /VERYSILENT` | **Done locally** (test dirs, no UI launched): non-admin HKCU install; 3 exes + LICENSE/NOTICE/README + uninstaller; Start-menu shortcuts `FLighter` and `FLighter 诊断 (doctor)` target the right binaries; **no** Run-key autostart written; installed `flighterctl doctor` works; uninstall removes app dir, shortcuts and HKCU uninstall key while keeping `%LOCALAPPDATA%\FLighter\config.json`; second install over the same dir (upgrade) exits 0 and preserves extra user files. Unsigned; SmartScreen prompt on downloaded copies is expected. |
+| Clean-checkout rebuild | Fresh clone of `main` at b7ad2d6 (`--no-hardlinks`, 66 tracked files, clean tree) → `scripts/package.ps1 -Build -IsccPath ...` with `CARGO_NET_OFFLINE=true` and Inno Setup 6.7.3 | **Done locally**: release build + portable zip (8,790,341 bytes, SHA256 95e2b79a…c8e8caeb) + installer (8,309,132 bytes, SHA256 551956de…5f23476d) + SHA256SUMS.txt; extracted portable `flighterctl doctor` exit 0; silent install/uninstall roundtrip exit 0 (8 installed files, both Start-menu shortcuts, no Run value, no process launched, app/shortcuts/uninstall key removed); clean-build binaries pass non-UI mock acceptance 26/26 and platform-events 15/15. Same physical host; a truly separate clean host is still recommended before tagging. |
 
 ## 2. Hardware validation (authorized 2026-12-30; ongoing)
 
@@ -58,7 +59,7 @@ and phone-camera screenshots); public notes record only the conclusions.
 ## 3. Release checklist (after hardware acceptance)
 
 - [ ] Version bumped to 1.0.0 in workspace Cargo.toml and UI About (currently 0.1.0; deferred until the final hardware gate).
-- [x] `scripts/package.ps1` (with Inno Setup 6.7.3 on the build host) produces portable zip, installer and SHA256SUMS locally; a clean-host rebuild is still recommended before tagging.
+- [x] `scripts/package.ps1` (with Inno Setup 6.7.3 on the build host) produces portable zip, installer and SHA256SUMS locally; clean-checkout rebuild from a fresh clone (offline Cargo) also passed on the same host — a separate clean-host rebuild remains recommended before tagging.
 - [x] Inno Setup per-user install / uninstall / upgrade tested (silent, non-admin, app data preserved).
 - [ ] README/ROADMAP/NOTICE updated with verified HDR/rotation limitations if still absent.
 - [ ] Release notes list known limitations and how to roll back to the vendor application.
