@@ -1,6 +1,6 @@
 # USB HID protocol notes
 
-> Status: **hardware-verified on 2026-12-30** for model 000603, firmware 1.9.4, 63 LEDs at ≤20% brightness. Remaining open items (maximum section/fps ceiling, 0xF1 cadence, other firmwares) are marked below. Do not generalize to other units without a bounded probe.
+> Status: **hardware-verified on 2026-12-30** for model 000603, firmware 1.9.4, 63 LEDs at ≤20% brightness. Remaining open items (upper safe frame-rate / visual-artifact sweep, 0xF1 cadence, other firmwares) are marked below. Do not generalize to other units without a bounded probe.
 
 ## Identification
 
@@ -66,12 +66,12 @@ value:  S   C   size_be16   id   action   payload   checksum
 
 - **Device info:** a real response reported model `000603`, screen size 27, **63 LEDs**, firmware `1.9.4` and a UUID matching the vendor configuration. The frame ends with `0x00` rather than the arithmetic checksum (see HID transport above).
 - **Static colour / brightness / off:** RB `0x86` with `[1, R, G, B, 0xFE]` lights the whole strip; `0x87` changes brightness; `0x97` four times (20 ms apart) followed by a black `0x86` frame leaves the strip dark. Visual checks were done via a phone camera at 5–20% brightness.
-- **Screen sync (resolved encoding conflict):** the device accepts **SC frames** (`S C size_be16 id 0x80 payload checksum`) whose payload is **five-byte section groups** `[start, R, G, B, end]`. Uniform one-section frames and multi-section frames from the live daemon were verified; 15 fps probe streaming and 30 fps live streaming produced visible colour updates. Recommended default: `SyncEncoding::Sections`, 30 fps, ≤32 sections.
+- **Screen sync (resolved encoding conflict):** the device accepts **SC frames** (`S C size_be16 id 0x80 payload checksum`) whose payload is **five-byte section groups** `[start, R, G, B, end]`. Uniform one-section frames and multi-section frames from the live daemon were verified; 15 fps probe streaming and 30 fps live streaming produced visible colour updates. Recommended default: `SyncEncoding::Sections`, 30 fps, ≤32 sections (hardware accepts up to 48, see below).
 - **Rejected screen-sync payload variants on this firmware:** SC frame `0x80` with per-LED RGB triplets; RB frame `0x80` with five-byte sections; RB frame `0x80` with four zero prefix bytes + RGB triplets. These either left the strip dark or produced a steady red fallback, never the requested colours.
 - **Sync entry handshake:** none required for SC-section streaming (no `0x0D` or `0x02` command was sent).
-- **Section limit:** 32 remains the conservative default; a dedicated sweep of section counts per frame is still pending.
-- **Send rate:** 15 fps (probe) and 30 fps (live daemon) verified visually; the upper safe rate / visual-artifact sweep is still pending. Keep 30 fps as the default.
-- **Status report `0xF1`:** the vendor bundle parses input RB frames with action byte 4 = `0xF1` and reads byte 6 as a boolean sync status. No unsolicited input reports were observed during our streaming probes (`rx_reports = 0`); trigger, cadence and reliability remain unverified. FLighter does not depend on `0xF1`.
+- **Section limit:** swept with `flighterctl probe sections <count>` and phone-camera captures at 8% brightness. 1, 8, 16, 32, 40, 44, 46 and 48-section SC frames rendered the requested alternating red/blue pattern; a 49-section frame (252-byte SC frame) left the strip dark in repeated captures. `MAX_SECTIONS` is therefore 48; the conservative default stays 32 sections.
+- **Send rate:** 15 fps (probe) and 30 fps (live daemon) verified visually; a 60 fps probe stream sent 720 frames in 12 s (60.0 fps, green phase visible on the phone camera) without error after fractional-millisecond pacing was fixed (see the probe `--fps` change). Upper safe rate / visual-artifact sweep at high fps is still pending. Keep 30 fps as the default.
+- **Status report `0xF1`:** the vendor bundle parses input RB frames with action byte 4 = `0xF1` and reads byte 6 as a boolean sync status. A 10 s idle `probe listen` (no writes) received 0 reports and 0 `0xF1` frames, and no unsolicited input reports appeared while draining acknowledgements after streaming; trigger, cadence and reliability remain unverified. FLighter does not depend on `0xF1`.
 - **Audio:** FLighter captures audio on the PC and streams section colour frames. WASAPI loopback was verified on hardware (silence flag `audio_no_signal` true/false, sweep tone produced changing LED colours). Device-side audio actions `0x91`/`0x98` were not used.
 
 ## Reference test vectors
