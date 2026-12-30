@@ -106,7 +106,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1
 
 - 输出在 `dist/`（已 gitignore）：`FLighter-<version>-win64-portable.zip`、`SHA256SUMS.txt`，以及（当 ISCC.exe 可用时）`FLighter-<version>-win64-setup.exe`。
 - 安装器定义在 `packaging/flighter.iss`：每用户安装到 `%LOCALAPPDATA%\Programs\FLighter`、不需要管理员；安装器**不**启用自启，自启仍是应用内显式开关（HKCU Run 独立值 `FLighter`）。卸载保留 `%LOCALAPPDATA%\FLighter` 中的用户配置。
-- 应用图标 `assets/flighter.ico` 为本项目自制，用于安装器与快捷方式。
+- 应用图标 `assets/flighter.ico` 为本项目自制，已通过 `assets/flighter.rc` 嵌入三个 exe（资源 ID 1：文件/快捷方式图标与托盘图标均使用它；安装器另用 `SetupIconFile`）。构建脚本 `support/embed_icon.rs` 自动查找 Windows SDK `rc.exe`，未找到时给出 warning 并退回系统图标。
 - **安装器已编译并做过静默往返测试（2026-12-30）**：用 Inno Setup 6.7.3 编译出 `dist/FLighter-0.1.0-win64-setup.exe`（8,307,836 字节，SHA256 `0e0c6794…258d71`）与便携包 `FLighter-0.1.0-win64-portable.zip`（8,790,059 字节，SHA256 `1cc9c26d…5fc7781`）；Inno 每次编译会因内嵌时间戳产生不同哈希，请以 `dist/SHA256SUMS.txt` 为准。测试（`/VERYSILENT /CURRENTUSER /SUPPRESSMSGBOXES /NORESTART`）：非管理员每用户安装 → 3 个 exe + LICENSE/NOTICE/README + 卸载器；开始菜单 `FLighter` 与 `FLighter 诊断 (doctor)` 快捷方式指向正确；安装不写自启、不启动进程；已安装的 `flighterctl doctor` 可用；卸载后程序目录、开始菜单、卸载注册表键移除，`%LOCALAPPDATA%\FLighter\config.json` 用户配置保留；同版本覆盖升级退出 0。安装器/便携包仍未发布（无 tag/Release）。真实硬件验收与发布门禁见 [docs/RELEASE_ACCEPTANCE.md](docs/RELEASE_ACCEPTANCE.md)。
 
 ## 安全边界

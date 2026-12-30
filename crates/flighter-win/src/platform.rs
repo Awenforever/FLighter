@@ -224,8 +224,17 @@ fn add_tray_icon(
     ),
     String,
 > {
-    let icon = unsafe { LoadIconW(None, IDI_APPLICATION) }
-        .map_err(|error| format!("load tray icon: {error}"))?;
+    // Prefer the icon embedded in flighter-daemon.exe (resource ID 1 from
+    // assets/flighter.ico); fall back to the system icon for custom builds
+    // that skip the resource step.
+    let resource_id = PCWSTR::from_raw(std::ptr::without_provenance::<u16>(1));
+    let icon = unsafe {
+        GetModuleHandleW(None)
+            .ok()
+            .and_then(|module| LoadIconW(Some(HINSTANCE(module.0)), resource_id).ok())
+            .or_else(|| LoadIconW(None, IDI_APPLICATION).ok())
+    }
+    .ok_or_else(|| "load tray icon failed".to_string())?;
     let mut data = NOTIFYICONDATAW {
         cbSize: size_of::<NOTIFYICONDATAW>() as u32,
         hWnd: hwnd,
