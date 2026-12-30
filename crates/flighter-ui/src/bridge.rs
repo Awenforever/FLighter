@@ -106,6 +106,7 @@ pub fn apply_state(window: &MainWindow, state: &UiState) {
     window.set_seam_b(b);
     window.set_seam_c(c);
     window.set_live(lit);
+    window.set_hero_bright(runtime.actual_power && runtime.actual_mode != Mode::Off);
     let (eyebrow, headline, subline, status) = hero_text(snapshot);
     window.set_eyebrow(eyebrow.into());
     window.set_headline(headline.into());
@@ -128,26 +129,22 @@ pub fn apply_state(window: &MainWindow, state: &UiState) {
         .into(),
     );
 
+    let model = if snapshot.device.model.is_empty() {
+        "—"
+    } else {
+        snapshot.device.model.as_str()
+    };
+    let firmware = if snapshot.device.firmware.is_empty() {
+        "—"
+    } else {
+        snapshot.device.firmware.as_str()
+    };
     window.set_device_text(
-        format!(
-            "{} · 型号 {} · 固件 {}{}",
-            snapshot.device.label,
-            if snapshot.device.model.is_empty() {
-                "—"
-            } else {
-                &snapshot.device.model
-            },
-            if snapshot.device.firmware.is_empty() {
-                "—"
-            } else {
-                &snapshot.device.firmware
-            },
-            if snapshot.device.mock {
-                " · 模拟设备"
-            } else {
-                ""
-            }
-        )
+        (if snapshot.device.mock {
+            format!("模拟设备 · 型号 {model} · 固件 {firmware}")
+        } else {
+            format!("{} · 型号 {model} · 固件 {firmware}", snapshot.device.label)
+        })
         .into(),
     );
     window.set_runtime_text(
@@ -387,10 +384,7 @@ fn hero_text(state: &StateSnapshot) -> (&'static str, String, String, String) {
         Mode::Static => (
             "STATIC COLOR",
             config.static_color.to_hex(),
-            format!(
-                "亮度 {}% · 统一的线性光色彩 · 点击设置里的色点更换",
-                config.brightness
-            ),
+            format!("亮度 {}% · 从下方色点直接更换颜色", config.brightness),
             "稳定输出".into(),
         ),
     }

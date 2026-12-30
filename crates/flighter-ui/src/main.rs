@@ -2,28 +2,37 @@
 //! current-user-only named pipe, sends explicit commands, and renders the
 //! returned snapshot. Closing this window ends only this process; the tray and
 //! lighting engine stay in the daemon.
+//!
+//! All pipe traffic (polling and commands) runs on the Slint event-loop
+//! thread through a single short-lived connection at a time. The daemon's pipe
+//! server accepts one client at a time, so a background polling thread would
+//! race with command callbacks for the pipe and silently drop user actions.
 
 mod bridge;
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread;
 use std::time::Duration;
 
 use bridge::UiState;
 use flighter_core::ipc::{IPC_PROTOCOL_VERSION, Request, Response};
 use flighter_core::model::Mode;
 use flighter_win::ipc::PipeClient;
-use slint::{ComponentHandle, Model, Weak};
+use slint::{ComponentHandle, Model, Timer, TimerMode, Weak};
 
 slint::include_modules!();
 
 fn connect() -> Option<PipeClient> {
-    for _ in 0..8 {
+    connect_retry(8, 150)
+}
+
+/// Connect with bounded retries. Between two short-lived clients the daemon
+/// needs a moment to re-arm its single named-pipe instance; without retries a
+/// command sent right after another request could be dropped as disconnected.
+fn connect_retry(attempts: usize, delay_ms: u64) -> Option<PipeClient> {
+    for _ in 0..attempts {
         if let Ok(client) = PipeClient::connect() {
             return Some(client);
         }
-        thread::sleep(Duration::from_millis(150));
+        std::thread::sleep(Duration::from_millis(delay_ms));
     }
     None
 }
@@ -46,7 +55,7 @@ fn fetch_state(client: &PipeClient, request: Request) -> Option<UiState> {
 /// connection flips the UI to its offline presentation without crashing.
 fn send_and_apply(weak: &Weak<MainWindow>, request: Request) {
     let Some(ui) = weak.upgrade() else { return };
-    let Ok(client) = PipeClient::connect() else {
+    let Some(client) = connect_retry(12, 25) else {
         bridge::set_disconnected(&ui);
         return;
     };
@@ -55,32 +64,59 @@ fn send_and_apply(weak: &Weak<MainWindow>, request: Request) {
     }
 }
 
+/// One poll tick on the UI thread: read the latest snapshot and render it.
+fn poll_once(weak: &Weak<MainWindow>) {
+    let Some(ui) = weak.upgrade() else { return };
+    let Some(client) = connect_retry(12, 25) else {
+        bridge::set_disconnected(&ui);
+        return;
+    };
+    match fetch_state(&client, Request::GetState) {
+        Some(state) => bridge::apply_state(&ui, &state),
+        None => bridge::set_disconnected(&ui),
+    }
+}
+
 fn main() {
     let window = MainWindow::new().expect("create FLighter window");
     bridge::wire_callbacks(&window, send_and_apply);
+
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // Optional entry point used by documentation screenshots and deep links.
+    // Optional entry points used by documentation screenshots and tests.
     if args.iter().any(|arg| arg == "--settings") {
         window.set_show_settings(true);
+    }
+    if let Some(index) = args.iter().position(|arg| arg == "--settings-tab")
+        && let Some(tab) = args
+            .get(index + 1)
+            .and_then(|value| value.parse::<i32>().ok())
+    {
+        window.set_show_settings(true);
+        window.set_settings_tab(tab.clamp(0, 6));
     }
     // Scripted UI self-test: drives the same Slint callbacks a pointer would.
     if args.iter().any(|arg| arg == "--selftest") {
         let step1 = window.as_weak();
-        slint::Timer::single_shot(Duration::from_millis(700), move || {
+        Timer::single_shot(Duration::from_millis(900), move || {
             if let Some(ui) = step1.upgrade() {
                 ui.invoke_mode_selected(3);
                 ui.invoke_brightness_changed(55.0);
+                eprintln!(
+                    "selftest step1: mode={} brightness={}",
+                    ui.get_mode(),
+                    ui.get_brightness()
+                );
             }
         });
         let step2 = window.as_weak();
-        slint::Timer::single_shot(Duration::from_millis(1800), move || {
+        Timer::single_shot(Duration::from_millis(2000), move || {
             if let Some(ui) = step2.upgrade() {
                 ui.invoke_set_autostart(true);
                 ui.invoke_schedule_add(1);
             }
         });
         let ui = window.as_weak();
-        slint::Timer::single_shot(Duration::from_millis(3400), move || {
+        Timer::single_shot(Duration::from_millis(3600), move || {
             if let Ok(client) = PipeClient::connect()
                 && let Ok(Response::State { state, .. }) = client.request(&Request::GetState)
             {
@@ -122,37 +158,18 @@ fn main() {
         }
     }
 
-    // Poll at 8 Hz on a background thread; Slint updates happen on the UI thread.
+    // Poll at 8 Hz on the UI thread so polling and command callbacks never
+    // contend for the daemon's single-client pipe.
+    let poll_timer = Timer::default();
     let weak = window.as_weak();
-    let stop = Arc::new(AtomicBool::new(false));
-    let stop_thread = Arc::clone(&stop);
-    let _poller = thread::Builder::new()
-        .name("flighter-ui-poll".into())
-        .spawn(move || {
-            while !stop_thread.load(Ordering::Relaxed) {
-                thread::sleep(Duration::from_millis(125));
-                let Ok(client) = PipeClient::connect() else {
-                    let _ = weak.upgrade_in_event_loop(|ui| bridge::set_disconnected(&ui));
-                    continue;
-                };
-                match fetch_state(&client, Request::GetState) {
-                    Some(state) => {
-                        let _ = weak.upgrade_in_event_loop(move |ui| {
-                            bridge::apply_state(&ui, &state);
-                        });
-                    }
-                    None => {
-                        let _ = weak.upgrade_in_event_loop(|ui| bridge::set_disconnected(&ui));
-                    }
-                }
-            }
-        })
-        .expect("spawn UI poller");
+    poll_timer.start(TimerMode::Repeated, Duration::from_millis(125), move || {
+        poll_once(&weak);
+    });
 
     if let Err(error) = window.run() {
         eprintln!("FLighter UI failed: {error}");
     }
-    stop.store(true, Ordering::Relaxed);
+    poll_timer.stop();
 }
 
 fn mode_from_i32(index: i32) -> Mode {

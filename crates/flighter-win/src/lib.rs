@@ -6,6 +6,7 @@
 pub mod audio;
 pub mod autostart;
 pub mod capture;
+pub mod conflict;
 pub mod hid;
 pub mod ipc;
 pub mod platform;

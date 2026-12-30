@@ -175,21 +175,22 @@ component ChoiceRowView inherits Rectangle {
         width: parent.width - 52px;
         spacing: 1px;
         Text { text: root.label; color: #E9E6DF; font-size: 13px; overflow: elide; }
-        Text { text: root.detail; color: #777D87; font-size: 11px; overflow: elide; }
+        Text { text: root.detail; color: #9AA0AA; font-size: 11px; overflow: elide; }
     }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
 component ColorDot inherits Rectangle {
     in property <color> swatch;
+    in property <color> ring: #F7F4EC;
     in property <bool> active: false;
     callback clicked();
     width: 40px;
     height: 40px;
     border-radius: 20px;
     background: root.swatch;
-    border-width: 2px;
-    border-color: root.active ? #F7F4EC : #262A32;
+    border-width: root.active ? 3px : 1px;
+    border-color: root.active ? root.ring : #30353F;
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
@@ -224,8 +225,8 @@ component ModeKey inherits Rectangle {
                     height: 18px;
                     border-radius: 4px;
                     border-width: 1.5px;
-                    border-color: root.active ? #F5F2EA : #AEB3BC;
-                    Rectangle { x: 8px; y: 19px; width: 10px; height: 3px; border-radius: 2px; background: root.active ? #F5F2EA : #AEB3BC; }
+                    border-color: root.active ? #FF8A5C : #AEB3BC;
+                    Rectangle { x: 8px; y: 19px; width: 10px; height: 3px; border-radius: 2px; background: root.active ? #FF8A5C : #AEB3BC; }
                 }
                 if (root.kind == 1) : Rectangle {
                     HorizontalLayout {
@@ -247,7 +248,7 @@ component ModeKey inherits Rectangle {
                     width: 22px;
                     height: 22px;
                     border-radius: 11px;
-                    background: root.active ? #FFB46E : #A1A6B0;
+                    background: root.active ? #FF8A5C : #A1A6B0;
                 }
                 if (root.kind == 3) : Rectangle {
                     x: 5px;
@@ -256,8 +257,8 @@ component ModeKey inherits Rectangle {
                     height: 18px;
                     border-radius: 9px;
                     border-width: 1.5px;
-                    border-color: root.active ? #F5F2EA : #8D929C;
-                    Rectangle { x: 7px; y: 11px; width: 14px; height: 1.5px; border-radius: 1px; background: root.active ? #F5F2EA : #8D929C; }
+                    border-color: root.active ? #FF8A5C : #8D929C;
+                    Rectangle { x: 7px; y: 11px; width: 14px; height: 1.5px; border-radius: 1px; background: root.active ? #FF8A5C : #8D929C; }
                 }
             }
             Text {
@@ -276,7 +277,7 @@ component ModeKey inherits Rectangle {
         width: 8px;
         height: 8px;
         border-radius: 4px;
-        background: #FF6A3D;
+        background: #FF8A5C;
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -284,12 +285,18 @@ component ModeKey inherits Rectangle {
     }
 }
 
-component SectionTitle inherits VerticalLayout {
+component SectionTitle inherits Rectangle {
     in property <string> title;
     in property <string> caption;
-    spacing: 2px;
-    Text { text: root.title; color: #EEEAE2; font-size: 15px; font-weight: 600; }
-    Text { text: root.caption; color: #8A909A; font-size: 11px; wrap: word-wrap; }
+    height: 54px;
+    VerticalLayout {
+        width: parent.width;
+        height: parent.height;
+        spacing: 2px;
+        alignment: start;
+        Text { text: root.title; color: #EEEAE2; font-size: 15px; font-weight: 600; }
+        Text { text: root.caption; color: #8A909A; font-size: 11px; wrap: word-wrap; }
+    }
 }
 
 component SettingRow inherits HorizontalLayout {
@@ -317,6 +324,8 @@ component LightStage inherits Rectangle {
     in property <string> subline;
     in property <string> status;
     in property <bool> live: false;
+    in property <bool> hero-bright: false;
+    in property <string> selected-color: "";
     in property <string> count-label;
     in property <bool> show-swatches: false;
     callback swatch-picked(string);
@@ -402,7 +411,7 @@ component LightStage inherits Rectangle {
             spacing: 8px;
             Text {
                 text: root.headline;
-                color: root.live ? #F7F4EC : #8B909A;
+                color: (root.live || root.hero-bright) ? #F7F4EC : #8B909A;
                 font-size: 30px;
                 font-weight: 600;
                 horizontal-alignment: center;
@@ -420,12 +429,12 @@ component LightStage inherits Rectangle {
                 height: 40px;
                 spacing: 8px;
                 alignment: center;
-                ColorDot { swatch: #FFB46E; clicked => { root.swatch-picked("#FFB46E"); } }
-                ColorDot { swatch: #FF6A3D; clicked => { root.swatch-picked("#FF6A3D"); } }
-                ColorDot { swatch: #F4F1EA; clicked => { root.swatch-picked("#F4F1EA"); } }
-                ColorDot { swatch: #5ED6FF; clicked => { root.swatch-picked("#5ED6FF"); } }
-                ColorDot { swatch: #6C7BFF; clicked => { root.swatch-picked("#6C7BFF"); } }
-                ColorDot { swatch: #FF5C8A; clicked => { root.swatch-picked("#FF5C8A"); } }
+                ColorDot { swatch: #FFB46E; active: root.selected-color == "#FFB46E"; clicked => { root.swatch-picked("#FFB46E"); } }
+                ColorDot { swatch: #FF6A3D; active: root.selected-color == "#FF6A3D"; clicked => { root.swatch-picked("#FF6A3D"); } }
+                ColorDot { swatch: #F4F1EA; ring: #FF8A5C; active: root.selected-color == "#F4F1EA"; clicked => { root.swatch-picked("#F4F1EA"); } }
+                ColorDot { swatch: #5ED6FF; active: root.selected-color == "#5ED6FF"; clicked => { root.swatch-picked("#5ED6FF"); } }
+                ColorDot { swatch: #6C7BFF; active: root.selected-color == "#6C7BFF"; clicked => { root.swatch-picked("#6C7BFF"); } }
+                ColorDot { swatch: #FF5C8A; active: root.selected-color == "#FF5C8A"; clicked => { root.swatch-picked("#FF5C8A"); } }
             }
         }
         // LED halos first, then the cores.
@@ -487,6 +496,8 @@ export component MainWindow inherits Window {
     in-out property <bool> power: false;
     in-out property <float> brightness: 60.0;
     in-out property <bool> show-settings: false;
+    in-out property <int> settings-tab: 0;
+    in-out property <bool> hero-bright: false;
     in-out property <string> eyebrow: "LIVE LIGHT";
     in-out property <string> headline: "灯光已关闭";
     in-out property <string> subline: "从下方选择一种光";
@@ -640,6 +651,8 @@ export component MainWindow inherits Window {
             subline: root.subline;
             status: root.hero-status;
             live: root.live;
+            hero-bright: root.hero-bright;
+            selected-color: root.static-color-hex;
             count-label: root.count-label;
             show-swatches: root.mode == 3 && root.power;
             swatch-picked(hex) => { root.static-color-changed(hex); }
@@ -740,8 +753,7 @@ export component MainWindow inherits Window {
             y: 20px;
             width: parent.width - 44px;
             height: parent.height - 40px;
-            spacing: 12px;
-            Text { text: "画面 · 拾音 · 布局 · 色彩 · 行为 · 日程 · 诊断"; color: #8A909A; font-size: 10px; letter-spacing: 0.6px; }
+            spacing: 10px;
             HorizontalLayout {
                 height: 34px;
                 spacing: 8px;
@@ -757,6 +769,17 @@ export component MainWindow inherits Window {
                     Text { text: "关闭"; color: #D5D1C9; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                     close-touch := TouchArea { mouse-cursor: pointer; clicked => { root.show-settings = false; } }
                 }
+            }
+            HorizontalLayout {
+                height: 40px;
+                spacing: 5px;
+                ChoiceChip { label: "画面"; active: root.settings-tab == 0; clicked => { root.settings-tab = 0; } }
+                ChoiceChip { label: "拾音"; active: root.settings-tab == 1; clicked => { root.settings-tab = 1; } }
+                ChoiceChip { label: "布局"; active: root.settings-tab == 2; clicked => { root.settings-tab = 2; } }
+                ChoiceChip { label: "色彩"; active: root.settings-tab == 3; clicked => { root.settings-tab = 3; } }
+                ChoiceChip { label: "行为"; active: root.settings-tab == 4; clicked => { root.settings-tab = 4; } }
+                ChoiceChip { label: "日程"; active: root.settings-tab == 5; clicked => { root.settings-tab = 5; } }
+                ChoiceChip { label: "诊断"; active: root.settings-tab == 6; clicked => { root.settings-tab = 6; } }
             }
             if root.notice-text != "" : Rectangle {
                 height: 42px;
@@ -780,204 +803,213 @@ export component MainWindow inherits Window {
                 vertical-stretch: 1.0;
                 VerticalLayout {
                     spacing: 16px;
-                    padding-right: 10px;
-                    padding-bottom: 36px;
-
-                    // 1. Displays
-                    SectionTitle { title: "画面"; caption: "同屏模式从哪块显示器取色，以及输出节奏。"; }
-                    for row in root.displays : ChoiceRowView {
-                        label: row.label;
-                        detail: row.detail;
-                        active: row.active;
-                        clicked => { root.set-display(row.id); }
-                    }
-                    SettingRow {
-                        label: "刷新节奏";
-                        detail: "同屏帧率上限；延迟优先时 30 已足够。";
-                        value-text: Math.round(root.capture-fps) + " fps";
-                    }
-                    LightSlider {
-                        min: 10.0;
-                        max: 60.0;
-                        value: root.capture-fps;
-                        changed(v) => { root.capture-fps = v; root.set-fps(v); }
-                    }
-
-                    Rectangle { height: 1px; background: #1F2229; }
-
-                    // 2. Audio
-                    SectionTitle { title: "拾音"; caption: "系统声音走回环采集，麦克风单独授权；静音时律动会自然回落。"; }
-                    HorizontalLayout {
-                        height: 44px;
-                        spacing: 8px;
-                        ChoiceChip { label: "系统声音"; active: root.audio-source == 0; clicked => { root.audio-source-changed(0); } }
-                        ChoiceChip { label: "麦克风"; active: root.audio-source == 1; clicked => { root.audio-source-changed(1); } }
-                    }
-                    for row in root.audio-devices : ChoiceRowView {
-                        label: row.label;
-                        detail: row.detail;
-                        active: row.active;
-                        clicked => { root.audio-device-changed(row.id); }
-                    }
-                    HorizontalLayout {
-                        height: 44px;
-                        spacing: 6px;
-                        ChoiceChip { label: "频谱"; active: root.audio-mode == 0; clicked => { root.audio-mode-changed(0); } }
-                        ChoiceChip { label: "律动"; active: root.audio-mode == 1; clicked => { root.audio-mode-changed(1); } }
-                        ChoiceChip { label: "流动"; active: root.audio-mode == 2; clicked => { root.audio-mode-changed(2); } }
-                        ChoiceChip { label: "电平"; active: root.audio-mode == 3; clicked => { root.audio-mode-changed(3); } }
-                    }
-                    HorizontalLayout {
-                        height: 44px;
-                        spacing: 6px;
-                        ChoiceChip { label: "余烬"; active: root.audio-palette == 0; clicked => { root.audio-palette-changed(0); } }
-                        ChoiceChip { label: "极光"; active: root.audio-palette == 1; clicked => { root.audio-palette-changed(1); } }
-                        ChoiceChip { label: "潮汐"; active: root.audio-palette == 2; clicked => { root.audio-palette-changed(2); } }
-                        ChoiceChip { label: "烛光"; active: root.audio-palette == 3; clicked => { root.audio-palette-changed(3); } }
-                    }
-                    SettingRow { label: "灵敏度"; detail: "轻声音量也能推动灯带，但更容易捕捉到底噪。"; value-text: Math.round(root.sensitivity * 100) + "%"; }
-                    LightSlider { min: 0.25; max: 4.0; value: root.sensitivity; changed(v) => { root.sensitivity = v; root.set-sensitivity(v); } }
-                    SettingRow { label: "响应时间"; detail: "包络跟随的快慢；更慢更柔，更快更利落。"; value-text: Math.round(root.response-ms) + " ms"; }
-                    LightSlider { min: 16.0; max: 600.0; value: root.response-ms; changed(v) => { root.response-ms = v; root.set-response(v); } }
-                    HorizontalLayout {
-                        height: 44px;
-                        spacing: 12px;
-                        Text { text: "左右镜像"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
-                        Toggle { checked: root.mirrored; toggled(v) => { root.mirrored = v; root.set-mirrored(v); } }
-                    }
-
-                    Rectangle { height: 1px; background: #1F2229; }
-
-                    // 3. Layout
-                    SectionTitle { title: "灯带布局"; caption: "默认按 17 / 29 / 17 绕屏三边；反向用于灯带倒装。"; }
-                    HorizontalLayout {
-                        height: 44px;
-                        spacing: 12px;
-                        Text { text: "反向灯带"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
-                        Toggle { checked: root.reverse; toggled(v) => { root.reverse = v; root.set-reverse(v); } }
-                    }
-                    SettingRow { label: "取色深度"; detail: "从屏幕边缘向内取样的比例。"; value-text: Math.round(root.depth) + "%"; }
-                    LightSlider { min: 1.0; max: 45.0; value: root.depth; changed(v) => { root.depth = v; root.set-depth(v); } }
-
-                    Rectangle { height: 1px; background: #1F2229; }
-
-                    // 4. Colour
-                    SectionTitle { title: "色彩与校准"; caption: "在线性光下混色；静态色、同屏和拾音共用这套校准。"; }
-                    HorizontalLayout {
-                        height: 48px;
-                        spacing: 8px;
-                        alignment: start;
-                        ColorDot { swatch: #FFB46E; active: root.static-color-hex == "#FFB46E"; clicked => { root.static-color-changed("#FFB46E"); } }
-                        ColorDot { swatch: #FF6A3D; active: root.static-color-hex == "#FF6A3D"; clicked => { root.static-color-changed("#FF6A3D"); } }
-                        ColorDot { swatch: #FFD9A0; active: root.static-color-hex == "#FFD9A0"; clicked => { root.static-color-changed("#FFD9A0"); } }
-                        ColorDot { swatch: #F4F1EA; active: root.static-color-hex == "#F4F1EA"; clicked => { root.static-color-changed("#F4F1EA"); } }
-                        ColorDot { swatch: #5ED6FF; active: root.static-color-hex == "#5ED6FF"; clicked => { root.static-color-changed("#5ED6FF"); } }
-                        ColorDot { swatch: #6C7BFF; active: root.static-color-hex == "#6C7BFF"; clicked => { root.static-color-changed("#6C7BFF"); } }
-                        ColorDot { swatch: #B06CFF; active: root.static-color-hex == "#B06CFF"; clicked => { root.static-color-changed("#B06CFF"); } }
-                        ColorDot { swatch: #FF5C8A; active: root.static-color-hex == "#FF5C8A"; clicked => { root.static-color-changed("#FF5C8A"); } }
-                    }
-                    SettingRow { label: "饱和度"; detail: "让色彩更克制，或更浓一些。"; value-text: Math.round(root.saturation * 100) + "%"; }
-                    LightSlider { min: 0.0; max: 1.5; value: root.saturation; changed(v) => { root.saturation = v; root.set-saturation(v); } }
-                    SettingRow { label: "伽马"; detail: "1.0 保持线性光响应，>1 更亮，<1 更沉。"; value-text: root.gamma; }
-                    LightSlider { min: 0.6; max: 1.6; value: root.gamma; changed(v) => { root.gamma = v; root.set-gamma(v); } }
-                    SettingRow { label: "平滑"; detail: "同屏/拾音的线性光时间常数；0 关闭。"; value-text: Math.round(root.smoothing-ms) + " ms"; }
-                    LightSlider { min: 0.0; max: 300.0; value: root.smoothing-ms; changed(v) => { root.smoothing-ms = v; root.set-smoothing(v); } }
-                    HorizontalLayout {
-                        height: 44px;
-                        spacing: 12px;
-                        Text { text: "功耗上限"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
-                        Toggle { checked: root.power-limit; toggled(v) => { root.power-limit = v; root.set-power-limit(v); } }
-                    }
-
-                    Rectangle { height: 1px; background: #1F2229; }
-
-                    // 5. Behaviour
-                    SectionTitle { title: "行为与启动"; caption: "自启只在登录后拉起后台，不修改厂商应用。"; }
-                    HorizontalLayout {
-                        height: 44px;
-                        spacing: 12px;
-                        Text { text: "登录时自动启动"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
-                        Toggle { checked: root.autostart; toggled(v) => { root.autostart = v; root.set-autostart(v); } }
-                    }
-                    HorizontalLayout {
-                        height: 44px;
-                        spacing: 12px;
-                        Text { text: "锁屏时关闭灯光"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
-                        Toggle { checked: root.off-when-locked; toggled(v) => { root.off-when-locked = v; root.set-off-when-locked(v); } }
-                    }
-
-                    Rectangle { height: 1px; background: #1F2229; }
-
-                    // 6. Schedules
-                    SectionTitle { title: "日程"; caption: "本地时间按周重复。睡眠或关机错过的边界只应用最近一次结果，不重放旧事件。"; }
-                    Text { text: root.schedule-text; color: #AEB3BC; font-size: 12px; wrap: word-wrap; }
-                    for row in root.schedules : Rectangle {
-                        height: 52px;
-                        border-radius: 12px;
-                        background: #121418;
-                        border-width: 1px;
-                        border-color: #20232A;
-                        Toggle {
-                            x: 12px;
-                            y: 13px;
-                            checked: row.enabled;
-                            toggled(v) => { root.schedule-toggle(row.index, v); }
+                    padding-right: 6px;
+                    padding-bottom: 28px;
+                    if root.settings-tab == 0 : VerticalLayout {
+                        spacing: 16px;
+                        vertical-stretch: 0;
+    // 1. Displays
+                        SectionTitle { title: "画面"; caption: "同屏模式从哪块显示器取色，以及输出节奏。"; }
+                        for row in root.displays : ChoiceRowView {
+                            label: row.label;
+                            detail: row.detail;
+                            active: row.active;
+                            clicked => { root.set-display(row.id); }
                         }
-                        VerticalLayout {
-                            x: 64px;
-                            y: 8px;
-                            width: parent.width - 196px;
-                            spacing: 1px;
-                            Text { text: row.title; color: #E9E6DF; font-size: 12px; overflow: elide; }
-                            Text { text: row.days-text + " · " + row.time-text + " · " + row.action-text; color: #8A909A; font-size: 11px; overflow: elide; }
+                        SettingRow {
+                            label: "刷新节奏";
+                            detail: "同屏帧率上限；延迟优先时 30 已足够。";
+                            value-text: Math.round(root.capture-fps) + " fps";
                         }
-                        Rectangle {
-                            x: parent.width - 128px;
-                            y: 11px;
-                            width: 34px;
-                            height: 30px;
-                            border-radius: 9px;
-                            background: minus-touch.pressed ? #2B3039 : #1A1D23;
-                            Text { text: "-15"; color: #D6D2CA; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
-                            minus-touch := TouchArea { clicked => { root.schedule-shift(row.index, -15); } }
-                        }
-                        Rectangle {
-                            x: parent.width - 90px;
-                            y: 11px;
-                            width: 34px;
-                            height: 30px;
-                            border-radius: 9px;
-                            background: plus-touch.pressed ? #2B3039 : #1A1D23;
-                            Text { text: "+15"; color: #D6D2CA; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
-                            plus-touch := TouchArea { clicked => { root.schedule-shift(row.index, 15); } }
-                        }
-                        Rectangle {
-                            x: parent.width - 50px;
-                            y: 11px;
-                            width: 30px;
-                            height: 30px;
-                            border-radius: 9px;
-                            background: remove-touch.pressed ? #3A2424 : #1A1D23;
-                            Text { text: "×"; color: #C7A3A0; font-size: 16px; horizontal-alignment: center; vertical-alignment: center; }
-                            remove-touch := TouchArea { clicked => { root.schedule-remove(row.index); } }
+                        LightSlider {
+                            min: 10.0;
+                            max: 60.0;
+                            value: root.capture-fps;
+                            changed(v) => { root.capture-fps = v; root.set-fps(v); }
                         }
                     }
-                    HorizontalLayout {
-                        height: 44px;
-                        spacing: 8px;
-                        ChoiceChip { label: "+ 添加关闭"; active: false; clicked => { root.schedule-add(0); } }
-                        ChoiceChip { label: "+ 添加同屏"; active: false; clicked => { root.schedule-add(1); } }
+                    if root.settings-tab == 1 : VerticalLayout {
+                        spacing: 16px;
+                        vertical-stretch: 0;
+    // 2. Audio
+                        SectionTitle { title: "拾音"; caption: "系统声音走回环采集，麦克风单独授权；静音时律动会自然回落。"; }
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 8px;
+                            ChoiceChip { label: "系统声音"; active: root.audio-source == 0; clicked => { root.audio-source-changed(0); } }
+                            ChoiceChip { label: "麦克风"; active: root.audio-source == 1; clicked => { root.audio-source-changed(1); } }
+                        }
+                        for row in root.audio-devices : ChoiceRowView {
+                            label: row.label;
+                            detail: row.detail;
+                            active: row.active;
+                            clicked => { root.audio-device-changed(row.id); }
+                        }
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 6px;
+                            ChoiceChip { label: "频谱"; active: root.audio-mode == 0; clicked => { root.audio-mode-changed(0); } }
+                            ChoiceChip { label: "律动"; active: root.audio-mode == 1; clicked => { root.audio-mode-changed(1); } }
+                            ChoiceChip { label: "流动"; active: root.audio-mode == 2; clicked => { root.audio-mode-changed(2); } }
+                            ChoiceChip { label: "电平"; active: root.audio-mode == 3; clicked => { root.audio-mode-changed(3); } }
+                        }
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 6px;
+                            ChoiceChip { label: "余烬"; active: root.audio-palette == 0; clicked => { root.audio-palette-changed(0); } }
+                            ChoiceChip { label: "极光"; active: root.audio-palette == 1; clicked => { root.audio-palette-changed(1); } }
+                            ChoiceChip { label: "潮汐"; active: root.audio-palette == 2; clicked => { root.audio-palette-changed(2); } }
+                            ChoiceChip { label: "烛光"; active: root.audio-palette == 3; clicked => { root.audio-palette-changed(3); } }
+                        }
+                        SettingRow { label: "灵敏度"; detail: "轻声音量也能推动灯带，但更容易捕捉到底噪。"; value-text: Math.round(root.sensitivity * 100) + "%"; }
+                        LightSlider { min: 0.25; max: 4.0; value: root.sensitivity; changed(v) => { root.sensitivity = v; root.set-sensitivity(v); } }
+                        SettingRow { label: "响应时间"; detail: "包络跟随的快慢；更慢更柔，更快更利落。"; value-text: Math.round(root.response-ms) + " ms"; }
+                        LightSlider { min: 16.0; max: 600.0; value: root.response-ms; changed(v) => { root.response-ms = v; root.set-response(v); } }
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 12px;
+                            Text { text: "左右镜像"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
+                            Toggle { checked: root.mirrored; toggled(v) => { root.mirrored = v; root.set-mirrored(v); } }
+                        }
                     }
-
-                    Rectangle { height: 1px; background: #1F2229; }
-
-                    // 7. Diagnostics + about
-                    SectionTitle { title: "设备与诊断"; caption: "实际输出状态来自后台引擎；界面只发送明确指令。"; }
-                    Text { text: root.device-text; color: #C9CDD5; font-size: 12px; wrap: word-wrap; }
-                    Text { text: root.runtime-text; color: #7F8590; font-size: 11px; wrap: word-wrap; }
-                    Text { text: "FLighter " + "0.1.0" + " · MIT License"; color: #8A909A; font-size: 11px; }
-                    Text { text: "Built with Slint. UI toolkit © Slint GmbH and contributors."; color: #8A8795; font-size: 10px; wrap: word-wrap; }
-                    AboutSlint { height: 108px; }
+                    if root.settings-tab == 2 : VerticalLayout {
+                        spacing: 16px;
+                        vertical-stretch: 0;
+    // 3. Layout
+                        SectionTitle { title: "灯带布局"; caption: "默认按 17 / 29 / 17 绕屏三边；反向用于灯带倒装。"; }
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 12px;
+                            Text { text: "反向灯带"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
+                            Toggle { checked: root.reverse; toggled(v) => { root.reverse = v; root.set-reverse(v); } }
+                        }
+                        SettingRow { label: "取色深度"; detail: "从屏幕边缘向内取样的比例。"; value-text: Math.round(root.depth) + "%"; }
+                        LightSlider { min: 1.0; max: 45.0; value: root.depth; changed(v) => { root.depth = v; root.set-depth(v); } }
+                    }
+                    if root.settings-tab == 3 : VerticalLayout {
+                        spacing: 16px;
+                        vertical-stretch: 0;
+    // 4. Colour
+                        SectionTitle { title: "色彩与校准"; caption: "在线性光下混色；静态色、同屏和拾音共用这套校准。"; }
+                        HorizontalLayout {
+                            height: 48px;
+                            spacing: 4px;
+                            alignment: start;
+                            ColorDot { swatch: #FFB46E; active: root.static-color-hex == "#FFB46E"; clicked => { root.static-color-changed("#FFB46E"); } }
+                            ColorDot { swatch: #FF6A3D; active: root.static-color-hex == "#FF6A3D"; clicked => { root.static-color-changed("#FF6A3D"); } }
+                            ColorDot { swatch: #FFD9A0; active: root.static-color-hex == "#FFD9A0"; clicked => { root.static-color-changed("#FFD9A0"); } }
+                            ColorDot { swatch: #F4F1EA; ring: #FF8A5C; active: root.static-color-hex == "#F4F1EA"; clicked => { root.static-color-changed("#F4F1EA"); } }
+                            ColorDot { swatch: #5ED6FF; active: root.static-color-hex == "#5ED6FF"; clicked => { root.static-color-changed("#5ED6FF"); } }
+                            ColorDot { swatch: #6C7BFF; active: root.static-color-hex == "#6C7BFF"; clicked => { root.static-color-changed("#6C7BFF"); } }
+                            ColorDot { swatch: #B06CFF; active: root.static-color-hex == "#B06CFF"; clicked => { root.static-color-changed("#B06CFF"); } }
+                            ColorDot { swatch: #FF5C8A; active: root.static-color-hex == "#FF5C8A"; clicked => { root.static-color-changed("#FF5C8A"); } }
+                        }
+                        SettingRow { label: "饱和度"; detail: "让色彩更克制，或更浓一些。"; value-text: Math.round(root.saturation * 100) + "%"; }
+                        LightSlider { min: 0.0; max: 1.5; value: root.saturation; changed(v) => { root.saturation = v; root.set-saturation(v); } }
+                        SettingRow { label: "伽马"; detail: "1.0 保持线性光响应，>1 更亮，<1 更沉。"; value-text: root.gamma; }
+                        LightSlider { min: 0.6; max: 1.6; value: root.gamma; changed(v) => { root.gamma = v; root.set-gamma(v); } }
+                        SettingRow { label: "平滑"; detail: "同屏/拾音的线性光时间常数；0 关闭。"; value-text: Math.round(root.smoothing-ms) + " ms"; }
+                        LightSlider { min: 0.0; max: 300.0; value: root.smoothing-ms; changed(v) => { root.smoothing-ms = v; root.set-smoothing(v); } }
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 12px;
+                            Text { text: "功耗上限"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
+                            Toggle { checked: root.power-limit; toggled(v) => { root.power-limit = v; root.set-power-limit(v); } }
+                        }
+                    }
+                    if root.settings-tab == 4 : VerticalLayout {
+                        spacing: 16px;
+                        vertical-stretch: 0;
+    // 5. Behaviour
+                        SectionTitle { title: "行为与启动"; caption: "自启只在登录后拉起后台，不修改厂商应用。"; }
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 12px;
+                            Text { text: "登录时自动启动"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
+                            Toggle { checked: root.autostart; toggled(v) => { root.autostart = v; root.set-autostart(v); } }
+                        }
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 12px;
+                            Text { text: "锁屏时关闭灯光"; color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
+                            Toggle { checked: root.off-when-locked; toggled(v) => { root.off-when-locked = v; root.set-off-when-locked(v); } }
+                        }
+                    }
+                    if root.settings-tab == 5 : VerticalLayout {
+                        spacing: 16px;
+                        vertical-stretch: 0;
+    // 6. Schedules
+                        SectionTitle { title: "日程"; caption: "本地时间按周重复。睡眠或关机错过的边界只应用最近一次结果，不重放旧事件。"; }
+                        Text { text: root.schedule-text; color: #AEB3BC; font-size: 12px; wrap: word-wrap; }
+                        for row in root.schedules : Rectangle {
+                            height: 52px;
+                            border-radius: 12px;
+                            background: #121418;
+                            border-width: 1px;
+                            border-color: #20232A;
+                            Toggle {
+                                x: 12px;
+                                y: 13px;
+                                checked: row.enabled;
+                                toggled(v) => { root.schedule-toggle(row.index, v); }
+                            }
+                            VerticalLayout {
+                                x: 64px;
+                                y: 8px;
+                                width: parent.width - 196px;
+                                spacing: 1px;
+                                Text { text: row.title; color: #E9E6DF; font-size: 12px; overflow: elide; }
+                                Text { text: row.days-text + " · " + row.time-text + " · " + row.action-text; color: #8A909A; font-size: 11px; overflow: elide; }
+                            }
+                            Rectangle {
+                                x: parent.width - 128px;
+                                y: 11px;
+                                width: 34px;
+                                height: 30px;
+                                border-radius: 9px;
+                                background: minus-touch.pressed ? #2B3039 : #1A1D23;
+                                Text { text: "-15"; color: #D6D2CA; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
+                                minus-touch := TouchArea { clicked => { root.schedule-shift(row.index, -15); } }
+                            }
+                            Rectangle {
+                                x: parent.width - 90px;
+                                y: 11px;
+                                width: 34px;
+                                height: 30px;
+                                border-radius: 9px;
+                                background: plus-touch.pressed ? #2B3039 : #1A1D23;
+                                Text { text: "+15"; color: #D6D2CA; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
+                                plus-touch := TouchArea { clicked => { root.schedule-shift(row.index, 15); } }
+                            }
+                            Rectangle {
+                                x: parent.width - 50px;
+                                y: 11px;
+                                width: 30px;
+                                height: 30px;
+                                border-radius: 9px;
+                                background: remove-touch.pressed ? #3A2424 : #1A1D23;
+                                Text { text: "×"; color: #C7A3A0; font-size: 16px; horizontal-alignment: center; vertical-alignment: center; }
+                                remove-touch := TouchArea { clicked => { root.schedule-remove(row.index); } }
+                            }
+                        }
+                        HorizontalLayout {
+                            height: 44px;
+                            spacing: 8px;
+                            ChoiceChip { label: "+ 添加关闭"; active: false; clicked => { root.schedule-add(0); } }
+                            ChoiceChip { label: "+ 添加同屏"; active: false; clicked => { root.schedule-add(1); } }
+                        }
+                    }
+                    if root.settings-tab == 6 : VerticalLayout {
+                        spacing: 16px;
+                        vertical-stretch: 0;
+    // 7. Diagnostics + about
+                        SectionTitle { title: "设备与诊断"; caption: "实际输出状态来自后台引擎；界面只发送明确指令。"; }
+                        Text { text: root.device-text; color: #C9CDD5; font-size: 12px; wrap: word-wrap; }
+                        Text { text: root.runtime-text; color: #7F8590; font-size: 11px; wrap: word-wrap; }
+                        Text { text: "FLighter " + "0.1.0" + " · MIT License"; color: #8A909A; font-size: 11px; }
+                        Text { text: "Built with Slint. UI toolkit © Slint GmbH and contributors."; color: #8A8795; font-size: 10px; wrap: word-wrap; }
+                        AboutSlint { height: 108px; }
+                    }
                 }
             }
         }

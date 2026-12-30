@@ -10,7 +10,7 @@ use flighter_win::ipc::PipeClient;
 
 fn usage() -> ! {
     eprintln!(
-        "flighterctl {}\n\nUSAGE:\n    flighterctl state [--json]\n    flighterctl config\n    flighterctl apply-config <file.json>\n    flighterctl mode <screen|audio|static|off>\n    flighterctl power <on|off>\n    flighterctl brightness <0-100>\n    flighterctl color <#RRGGBB>",
+        "flighterctl {}\n\nUSAGE:\n    flighterctl state [--json]\n    flighterctl config\n    flighterctl apply-config <file.json>\n    flighterctl mode <screen|audio|static|off>\n    flighterctl power <on|off>\n    flighterctl brightness <0-100>\n    flighterctl color <#RRGGBB>\n    flighterctl doctor          (read-only local diagnostics, no daemon needed)",
         env!("CARGO_PKG_VERSION")
     );
     std::process::exit(2);
@@ -118,6 +118,22 @@ fn main() -> ExitCode {
     let Some(command) = args.first().map(String::as_str) else {
         usage();
     };
+    if command == "doctor" {
+        // Read-only local check: no daemon required, nothing is opened or changed.
+        let competing = flighter_win::conflict::detect_competing_processes();
+        if competing.is_empty() {
+            println!("doctor: no known competing lighting application is running");
+        } else {
+            println!(
+                "doctor: competing lighting application(s) running: {}",
+                competing.join(", ")
+            );
+            println!(
+                "        live connection will refuse until these exit; FLighter never stops them for you"
+            );
+        }
+        return ExitCode::SUCCESS;
+    }
     let client = match PipeClient::connect() {
         Ok(client) => client,
         Err(error) => {
