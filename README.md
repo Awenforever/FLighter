@@ -11,8 +11,8 @@ FLighter 是一个面向 Windows 10/11 的原生 Rust 氛围灯控制器，用�
 仓库处于 **v0.1.0-dev**：
 
 - **已实现并通过本地测试**：核心协议/配置/颜色与音频数学（65 个测试）、Mock 设备、Windows 引擎（DXGI Desktop Duplication + D3D11 计算着色器按 LED 分区采样、静态桌面 GDI 首帧、WASAPI 系统回环/麦克风 + 1024 点 FFT、原生 SetupAPI HID 传输、命名管道 IPC、单实例、按用户计划任务自启、锁屏/挂起/显示变化事件、托盘尽力而为）、后台 daemon、`flighterctl` 与 Slint 原生界面。
-- **已做 Mock 端到端验收**：模式切换（静态/同屏/拾音/关闭）、亮度/颜色/配置更新、debounce 落盘与重启恢复、UI 回调驱动真实快照（`flighter-ui --selftest`）、4K 显示器上的界面实窗截图（见 [docs/UI.md](docs/UI.md)）。
-- **尚未做**：真实灯带上的协议/帧率/编码探索，HDR 与旋转采集，真实睡眠/锁屏/重启/8 小时浸泡，性能与厂商对比，安装器与发布。当前构建**不应在厂商 DX Light 运行时接触硬件**；界面与引擎默认只在 Mock 或清晰授权的低亮度探针下验证。
+- **已做 Mock 端到端验收**：模式切换（静态/同屏/拾音/关闭）、亮度/颜色/配置更新、debounce 落盘与重启恢复、UI 回调驱动真实快照（`flighter-ui --selftest`）、4K 显示器上的界面实窗截图（见 [docs/UI.md](docs/UI.md)）、Windows UI Automation 进程外驱动（35 项：角色/名称、Invoke/RangeValue/Toggle、界面与 daemon 同步，debug/release 均通过）。
+- **尚未做**：真实灯带上的协议/帧率/编码探索，HDR 与旋转采集，真实睡眠/锁屏/重启/8 小时浸泡，性能与厂商对比，读屏器实际朗读与纯键盘物理走查，安装器与发布。当前构建**不应在厂商 DX Light 运行时接触硬件**；界面与引擎默认只在 Mock 或清晰授权的低亮度探针下验证。
 
 ![Static colour](docs/screenshots/static.png)
 
@@ -74,6 +74,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\acceptance-mock.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\capture-animation-check.ps1 -BinDir target\release
 # 短时浸泡：每 6 秒轮换 静态/同屏/拾音/关闭，采样内存/CPU/错误并检查无持续增长（Mock 设备）
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\soak-mock.ps1 -BinDir target\release -Seconds 120
+# Windows UI Automation 无障碍实测：经 UIA 模式驱动模式键/亮度滑块/设置页签/色板/开关（Mock 设备）
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\uia-accessibility-check.ps1 -BinDir target\release
 ```
 
 Mock 模式不打开 HID，不读写任务计划，不修改厂商应用；同屏模式仍会读取本机桌面并计算真实采样色。

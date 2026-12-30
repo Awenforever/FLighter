@@ -203,3 +203,31 @@ Changes made in round 3:
   state; it is used by the mock acceptance run.
 - `flighterctl` gives scripted access to mode, power, brightness, colour,
   config JSON and full state for regression checks without pointer input.
+
+## Windows UI Automation verification
+
+Slint exposes the real controls through Microsoft UI Automation on Windows, so
+assistive technology can address them out of process. `scripts/uia-accessibility-check.ps1`
+launches the daemon in `--mock-device` mode plus the Slint UI, attaches from a
+separate process through `AutomationElement.FromHandle`, and drives the actual
+accessible controls:
+
+- four mode buttons and the settings button expose `Button` role with
+  descriptive names and `InvokePattern`;
+- the brightness slider exposes `Slider` role, name, `RangeValuePattern`
+  (0..100, default 60) and updates the daemon to 55 plus the 55 % label;
+- the settings sheet opens/closes through `InvokePattern`; all seven tabs are
+  named buttons; the colour tab exposes eight named colour swatches, three
+  `RangeValue` sliders (saturation, gamma, smoothing) and a `CheckBox` toggle
+  (power limit, On); invoking a swatch changes `static_color` in the daemon;
+- the behaviour tab exposes `CheckBox` toggles for autostart (Off → On in mock
+  config, no real task is written) and lock-off (On → Off), and their
+  `TogglePattern` states follow the daemon snapshot;
+- invoking screen mode reaches the daemon and the UI shows `SCREEN SYNC`;
+  invoking off releases the lights (all-black preview).
+
+The check is 35 assertions and passes on both debug and release builds
+(repeated runs). It is an automated accessibility-tree check, not a screen-
+reader listening test: Narrator/NVDA speech output, focus order under a
+physical keyboard-only walkthrough, and the real-device UI flow are still
+listed as pending in `docs/RELEASE_ACCEPTANCE.md`.
