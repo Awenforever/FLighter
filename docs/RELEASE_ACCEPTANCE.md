@@ -16,10 +16,10 @@ waived in writing.
 | Formatting, clippy (-D warnings), unit tests, release build | CI workflow `check` on windows-latest | **Done** (green on main) |
 | Core logic (protocol, colour, layout, config, schedules, audio DSP) | `cargo test --workspace` (core 66 tests, including the observed 1.9.4 readDeviceInfo response) | **Done** |
 | Mock transport + device session | device crate tests (8) | **Done** |
-| Windows layer (storage recovery, IPC pipe, conflict detection, audio analyzer, HKCU Run autostart helpers, desktop format guard, frame-change helper, window smoke) | flighter-win tests (23 passed + 1 ignored desktop capture smoke) | **Done** |
+| Windows layer (storage recovery, IPC pipe with busy-retry connect, conflict detection, audio analyzer, HKCU Run autostart helpers, tray retry/TaskbarCreated handling, desktop format guard, frame-change helper, window smoke) | flighter-win tests (24 passed + 1 ignored desktop capture smoke) | **Done** |
 | Hardware probe / autostart CLI helpers | `cargo test -p flighterctl` (4 tests: brightness cap, RB/SC stream layout, status-report parsing) | **Done** |
 | Daemon engine state machine (mode/power/brightness/colour, lock, suspend/resume, config normalization, schedule boundary and manual override) | `cargo test -p flighter-daemon` (5) | **Done** |
-| End-to-end mock daemon + UI callbacks | `scripts/acceptance-mock.ps1 -WithUi` (29 checks) | **Done** |
+| End-to-end mock daemon + UI callbacks | `scripts/acceptance-mock.ps1 -WithUi` (29 checks); non-UI mode (26 checks) passes 4/4 consecutive release runs after polling the on-disk config instead of a fixed 700 ms sleep (two fsyncs per save can exceed 700 ms on a slow disk) | **Done** |
 | Windows UI Automation accessibility (out-of-process pattern driving) | `scripts/uia-accessibility-check.ps1` (35 checks: roles/names for mode buttons, sliders, tabs, colour swatches, checkboxes; Invoke/RangeValue/Toggle actions reach the daemon; UI reflects the daemon snapshot; mock device only) | **Done locally**: 35/35 on release and debug, repeated runs. Real screen-reader speech (Narrator/NVDA), keyboard-only physical walkthrough and real-device UI flow still pending |
 | Desktop capture smoke on a real 4K SDR display (GDI seed + DXGI attach) | `cargo test -p flighter-win live_desktop_sampling_smoke -- --ignored` | **Done locally** (SDR only; not run in CI) |
 | UI screenshots reviewed blind | `docs/UI.md` review log (rounds 1–3 completed; scores 7 → 7.5 → 8/10) | **Done (rounds 1–3)** |

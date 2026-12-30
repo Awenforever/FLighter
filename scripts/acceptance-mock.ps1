@@ -121,9 +121,21 @@ try {
     Check "static colour is sent to the mock device" ($afterColor.Count -eq 1 -and $afterColor[0] -ne $afterBrightness[0])
 
     Write-Output "[3] debounced persistence"
-    Start-Sleep -Milliseconds 700
     $configPath = Join-Path $dataDir "config.json"
     $lastGoodPath = Join-Path $dataDir "config.last-good.json"
+    # Each save fsyncs two atomic writes (last-good then config); on a slow disk
+    # that can exceed a fixed sleep, so poll for the expected on-disk content
+    # before asserting and before the forced restart below.
+    $disk = $null
+    $deadline = (Get-Date).AddSeconds(10)
+    while ((Get-Date) -lt $deadline) {
+        $disk = $null
+        if (Test-Path -LiteralPath $configPath) {
+            try { $disk = (Get-Content -LiteralPath $configPath -Raw) | ConvertFrom-Json } catch { $disk = $null }
+        }
+        if ($null -ne $disk -and $disk.brightness -eq 42 -and $disk.static_color -eq "#3366FF" -and $disk.mode -eq "static") { break }
+        Start-Sleep -Milliseconds 150
+    }
     Check "config.json exists" (Test-Path -LiteralPath $configPath)
     Check "config.last-good.json exists" (Test-Path -LiteralPath $lastGoodPath)
     if (Test-Path -LiteralPath $configPath) {

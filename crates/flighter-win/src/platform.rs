@@ -4,7 +4,7 @@
 //! thread. The window never draws; it only owns the notification-area icon and
 //! translates system messages into PlatformEvent values for the engine.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::mem::size_of;
 use std::sync::mpsc;
 use std::thread::{self, JoinHandle};
@@ -20,12 +20,13 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyMenu,
-    DispatchMessageW, GetCursorPos, GetMessageW, IDI_APPLICATION, LoadIconW, MF_POPUP, MF_STRING,
-    MSG, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, PostMessageW, RegisterClassExW,
-    SetForegroundWindow, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
-    TranslateMessage, WM_APP, WM_DISPLAYCHANGE, WM_LBUTTONUP, WM_NULL, WM_POWERBROADCAST,
-    WM_RBUTTONUP, WM_WTSSESSION_CHANGE, WNDCLASSEXW, WS_OVERLAPPED, WTS_SESSION_LOCK,
-    WTS_SESSION_LOGOFF, WTS_SESSION_LOGON, WTS_SESSION_UNLOCK,
+    DispatchMessageW, GetCursorPos, GetMessageW, HICON, IDI_APPLICATION, KillTimer, LoadIconW,
+    MF_POPUP, MF_STRING, MSG, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, PostMessageW,
+    RegisterClassExW, RegisterWindowMessageW, SetForegroundWindow, SetTimer, TPM_NONOTIFY,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_APP, WM_DISPLAYCHANGE,
+    WM_LBUTTONUP, WM_NULL, WM_POWERBROADCAST, WM_RBUTTONUP, WM_TIMER, WM_WTSSESSION_CHANGE,
+    WNDCLASSEXW, WS_OVERLAPPED, WTS_SESSION_LOCK, WTS_SESSION_LOGOFF, WTS_SESSION_LOGON,
+    WTS_SESSION_UNLOCK,
 };
 use windows::core::PCWSTR;
 
@@ -44,6 +45,10 @@ pub enum PlatformEvent {
 
 const WM_TRAY: u32 = WM_APP + 1;
 const TRAY_UID: u32 = 1;
+const TRAY_RETRY_TIMER: usize = 1;
+const TRAY_RETRY_MS: u32 = 2_000;
+
+type TrayState = (NOTIFYICONDATAW, HICON);
 
 const CMD_OPEN: usize = 1001;
 const CMD_SCREEN: usize = 1101;
@@ -57,6 +62,9 @@ type PlatformEmitter = Box<dyn Fn(PlatformEvent)>;
 
 thread_local! {
     static EMITTER: RefCell<Option<PlatformEmitter>> = const { RefCell::new(None) };
+    static TRAY: RefCell<Option<TrayState>> = const { RefCell::new(None) };
+    /// Registered id of the explorer "TaskbarCreated" message (0 if unknown).
+    static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
 }
 
 fn emit(event: PlatformEvent) {
@@ -107,6 +115,18 @@ unsafe extern "system" fn window_proc(
         }
         WM_DISPLAYCHANGE => {
             emit(PlatformEvent::DisplayChanged);
+            LRESULT(0)
+        }
+        WM_TIMER if wparam.0 == TRAY_RETRY_TIMER => {
+            // Logon race: the daemon can start before explorer's taskbar is
+            // ready. Retry quietly until Shell_NotifyIcon accepts the icon.
+            let _ = unsafe { try_install_tray(hwnd, false) };
+            LRESULT(0)
+        }
+        message if message != 0 && TASKBAR_CREATED.with(|slot| slot.get()) == message => {
+            // Explorer restarted: the old icon is gone. Re-add it; if the new
+            // taskbar is not ready yet, the retry timer takes over.
+            let _ = unsafe { try_install_tray(hwnd, true) };
             LRESULT(0)
         }
         _ => unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
@@ -227,6 +247,35 @@ fn add_tray_icon(
     Ok((data, icon))
 }
 
+/// Try to install (or re-install) the notification-area icon.
+///
+/// On failure a retry timer keeps trying every 2 s so a logon race with
+/// explorer's taskbar recovers automatically, and `announce` prints the
+/// failure only for the first attempt (or after a taskbar restart) so logs do
+/// not fill up in stripped-down sessions where the tray is unavailable.
+unsafe fn try_install_tray(hwnd: HWND, announce: bool) -> bool {
+    match add_tray_icon(hwnd) {
+        Ok((data, icon)) => {
+            let previous = TRAY.with(|slot| slot.borrow_mut().replace((data, icon)));
+            if let Some((old_data, old_icon)) = previous {
+                let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &old_data) };
+                let _ = unsafe { DestroyIcon(old_icon) };
+            }
+            let _ = unsafe { KillTimer(Some(hwnd), TRAY_RETRY_TIMER) };
+            true
+        }
+        Err(error) => {
+            if announce {
+                eprintln!("tray icon unavailable (lock/power events still active): {error}");
+            }
+            unsafe {
+                SetTimer(Some(hwnd), TRAY_RETRY_TIMER, TRAY_RETRY_MS, None);
+            }
+            false
+        }
+    }
+}
+
 /// Spawn the hidden tray/message window. Returns after the window and tray icon
 /// are ready, or with an error if Windows rejected them.
 pub fn spawn_platform_worker(
@@ -283,14 +332,13 @@ pub fn spawn_platform_worker(
             }
             // The tray icon is best-effort: a stripped-down or sandboxed
             // session may refuse Shell_NotifyIcon, but lock/unlock and
-            // power notifications must still reach the engine.
-            let tray = match add_tray_icon(hwnd) {
-                Ok(tray) => Some(tray),
-                Err(error) => {
-                    eprintln!("tray icon unavailable (lock/power events still active): {error}");
-                    None
-                }
-            };
+            // power notifications must still reach the engine. Installation
+            // is retried by timer and re-done when explorer broadcasts
+            // TaskbarCreated (e.g. after a shell restart).
+            let taskbar_created_name = wide("TaskbarCreated");
+            let taskbar_created = RegisterWindowMessageW(PCWSTR(taskbar_created_name.as_ptr()));
+            TASKBAR_CREATED.with(|slot| slot.set(taskbar_created));
+            let _ = try_install_tray(hwnd, true);
             let _ = ready_tx.send(Ok(()));
 
             let mut message = MSG::default();
@@ -302,7 +350,8 @@ pub fn spawn_platform_worker(
                 let _ = TranslateMessage(&message);
                 DispatchMessageW(&message);
             }
-            if let Some((data, icon)) = tray {
+            let _ = KillTimer(Some(hwnd), TRAY_RETRY_TIMER);
+            if let Some((data, icon)) = TRAY.with(|slot| slot.borrow_mut().take()) {
                 let _ = Shell_NotifyIconW(NIM_DELETE, &data);
                 let _ = DestroyIcon(icon);
             }

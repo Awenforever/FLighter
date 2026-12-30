@@ -26,7 +26,7 @@ Status: accepted for v1, 2026-12-30; implementation notes updated for M2. See [A
 | `flighter-ui` | Slint window, commands, live snapshot rendering | On window close the process exits; tray remains in daemon |
 | `flighterctl` | Diagnostics, mock replay, controlled hardware probes and acceptance scripts | On demand |
 
-The daemon is a normal user-session process, not a Windows service in session 0: screen capture, WASAPI and tray need the interactive session. Autostart uses the per-user HKCU Run value `FLighter` (no admin, separate from the vendor's Run entry).
+The daemon is a normal user-session process, not a Windows service in session 0: screen capture, WASAPI and tray need the interactive session. Autostart uses the per-user HKCU Run value `FLighter` (no admin, separate from the vendor's Run entry). The tray icon is best-effort: if `Shell_NotifyIcon` fails (e.g. started before explorer's taskbar is ready at logon) a 2 s timer retries quietly until it succeeds, and the icon is re-added on explorer's `TaskbarCreated` broadcast after a shell restart. IPC clients retry briefly (up to 400 ms) while the single-client pipe is busy (`ERROR_PIPE_BUSY`), so command-line tools and the UI do not fail during client handover.
 
 ## Crates
 
