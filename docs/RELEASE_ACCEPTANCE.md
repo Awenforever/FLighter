@@ -1,0 +1,55 @@
+# FLighter release acceptance
+
+Status: living document. Items marked **Done** have reproducible evidence in
+this repository (unit tests, the mock acceptance script or CI). Items marked
+**Pending** require either an explicit hardware test window from the owner or
+additional implementation. A 1.0 tag is not created until every Pending item
+is resolved or explicitly waived in writing.
+
+## 1. Reproducible automated checks (no hardware required)
+
+| Item | How | Status |
+|---|---|---|
+| Formatting, clippy (-D warnings), unit tests, release build | CI workflow `check` on windows-latest | **Done** (green on main) |
+| Core logic (protocol, colour, layout, config, schedules, audio DSP) | `cargo test --workspace` (core 65 tests) | **Done** |
+| Mock transport + device session | device crate tests (8) | **Done** |
+| Windows layer (storage recovery, IPC pipe, conflict detection, audio analyzer, autostart command quoting, window smoke) | flighter-win tests (19 + 1 ignored desktop capture) | **Done** |
+| Daemon engine state machine (mode/power/brightness/colour, lock, suspend/resume, config normalization, schedule boundary and manual override) | `cargo test -p flighter-daemon` (5) | **Done** |
+| End-to-end mock daemon + UI callbacks | `scripts/acceptance-mock.ps1 -WithUi` (29 checks) | **Done** |
+| Desktop capture smoke on a real 4K SDR display (GDI seed + DXGI attach) | `cargo test -p flighter-win live_desktop_sampling_smoke -- --ignored` | **Done locally** (SDR only; not run in CI) |
+| UI screenshots reviewed blind | `docs/UI.md` review log (rounds 1–2 completed; 3 optional) | **Done (rounds 1–2)** |
+| Portable zip packaging | `scripts/package.ps1` (debug smoke-tested; release binaries built by CI) | **Script tested with debug binaries** |
+| Per-user installer compilation | `packaging/flighter.iss` via Inno Setup 6 | **Pending**: ISCC not installed on the dev host; compile and install/uninstall test still required |
+
+## 2. Hardware validation (blocked on explicit lighting authorization)
+
+All items below require the owner's explicit low-light hardware test window.
+Until then FLighter stays in mock-only operation: no HID writes, vendor app
+untouched, no Task Scheduler changes.
+
+| Item | Acceptance | Status |
+|---|---|---|
+| Protocol confirmation on firmware 1.9.4 | Read device info (000603, 63 LEDs), confirm SC payload encoding (per-LED RGB vs sections), enter-sync handshake, 0xF1 acknowledgement semantics, safe frame rate/section ceiling using bounded low-brightness probes | **Pending authorization** |
+| Output report edge cases | Confirm real OutputReportByteLength/64-byte framing on the device (transport validates caps) | **Pending authorization** |
+| Static colour / brightness / power-off | Visual match against known swatches at low brightness; off sequence leaves strip dark | **Pending authorization** |
+| Screen sync | SDR: moving content reaches the strip at configured fps; static desktop holds the GDI seed; latency measured; HDR, rotated displays and black-bar letterbox detection are **not implemented** | **Pending authorization** (SDR); HDR/rotation **not implemented** |
+| Audio | System loopback and microphone each start only in audio mode; silence reports 安静中; four modes and four palettes switch live; exclusive-mode/device-loss errors are honest | **Pending authorization** |
+| Reconnect | Unplug/replug while active reconnects within a few seconds and reproduces the desired output | **Pending authorization** |
+| Lock/unlock | With default off-when-locked the strip goes dark on lock and restores on unlock; disabling the option keeps it lit | **Pending authorization** |
+| Sleep/resume | Suspend stops workers and marks output off without HID writes during suspend; resume reconnects, converges schedules once and restores output | **Pending authorization** |
+| Restart persistence | Kill/restart daemon restores mode, brightness, colour, layout and schedules; corrupt config recovers last-good | **Mock verified**; real device **pending** |
+| Schedules | Real minute boundary fires once; misses during sleep apply only the latest outcome; manual override survives until the next boundary | **Unit + mock verified**; real clock **pending** |
+| Autostart | Toggling in UI registers/removes per-user Task Scheduler task `FLighter` (ONLOGON, delayed, LIMITED); next logon starts daemon background; no admin prompt | **Pending authorization** (never invoked without hardware/opt-in) |
+| Vendor conflict & takeover | With DX Light running, live mode refuses and explains; after owner exits it, FLighter connects; backups of vendor config and HKCU Run exist; rollback steps verified | Detection **read-only verified** (doctor sees DX Light.exe); takeover **pending authorization** |
+| 8-hour soak | Memory/CPU bounded, no frame queue growth, no stuck state across lock/sleep/display changes | **Pending authorization** |
+| Performance comparison | Release-build memory/CPU/latency vs vendor Electron 3.7.21 and at least one open-source reference under identical content | **Pending authorization** |
+
+## 3. Release checklist (after hardware acceptance)
+
+- [ ] Version bumped in workspace Cargo.toml and UI About.
+- [ ] `scripts/package.ps1 -Build` on a clean host produces portable zip and installer + SHA256SUMS.
+- [ ] Inno Setup per-user install / uninstall / upgrade tested; no admin required; app data preserved.
+- [ ] README/ROADMAP/NOTICE updated with verified HDR/rotation limitations if still absent.
+- [ ] Release notes list known limitations and how to roll back to the vendor application.
+- [ ] CI green on main; tag `v1.0.0`; GitHub Release with zip, installer and checksums.
+- [ ] CollabCenter LOG records final evidence and residual risks.

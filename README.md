@@ -51,7 +51,7 @@ crates/
   flighterctl/      诊断、Mock 回放与受控硬件探针
 ```
 
-详细设计见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/PROTOCOL.md](docs/PROTOCOL.md)、[docs/UI.md](docs/UI.md) 与 [docs/PRIOR_ART.md](docs/PRIOR_ART.md)。
+详细设计见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/PROTOCOL.md](docs/PROTOCOL.md)、[docs/UI.md](docs/UI.md) 与 [docs/PRIOR_ART.md](docs/PRIOR_ART.md)；发布前验收清单（哪些已验证、哪些等硬件授权）见 [docs/RELEASE_ACCEPTANCE.md](docs/RELEASE_ACCEPTANCE.md)。
 
 ## 用 Mock 设备运行（不接触灯带）
 
@@ -87,6 +87,18 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --all-targets
 cargo build --workspace --release
 ```
+
+### 打包准备（尚未发布）
+
+```powershell
+# 生成 release 二进制后打包便携 zip；若装有 Inno Setup 6 则同时编译每用户安装器
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1
+```
+
+- 输出在 `dist/`（已 gitignore）：`FLighter-<version>-win64-portable.zip`、`SHA256SUMS.txt`，以及（当 ISCC.exe 可用时）`FLighter-<version>-win64-setup.exe`。
+- 安装器定义在 `packaging/flighter.iss`：每用户安装到 `%LOCALAPPDATA%\Programs\FLighter`、不需要管理员；安装器**不**启用自启，自启仍是应用内显式开关（每用户计划任务 `FLighter`）。卸载保留 `%LOCALAPPDATA%\FLighter` 中的用户配置。
+- 应用图标 `assets/flighter.ico` 为本项目自制，用于安装器与快捷方式。
+- 打包脚本只用 debug 二进制冒烟测试过；本机未安装 Inno Setup，安装器尚未编译/安装测试。真实硬件验收与发布门禁见 [docs/RELEASE_ACCEPTANCE.md](docs/RELEASE_ACCEPTANCE.md)。
 
 ## 安全边界
 

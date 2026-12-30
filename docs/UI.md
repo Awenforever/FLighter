@@ -161,6 +161,33 @@ colours. Changes made in round 2:
 
 Sample of the tabbed colour panel: [screenshots/settings-color.png](screenshots/settings-color.png).
 
+## Adjustments after the third blind review
+
+The third independent review scored the screens **8/10**, verifying the
+rainbow-slider fix, calm audio-silence LEDs, accurate screen-sync copy, inline
+picker with visible selection ring, contrast pass and real settings tabs. It
+flagged two P1s: the undimmed settings sheet cut the mode cards as if broken,
+and settings chrome still used `#FF6A3D` while mode keys used `#FF8A5C`.
+Changes made in round 3:
+
+- **Settings is a real layer.** Opening the sheet now shows a 50 % black scrim
+  over the operating surface (click the scrim to dismiss); clipped cards read
+  as dimmed background instead of a broken crop. The sheet pill is renamed
+  完成 (not 关闭, which is the lighting Off mode) and enlarged to 76×40 logical.
+- **One accent token.** Toggles, active chips, selected rows, focus dots,
+  default seam and connection dot all use `#FF8A5C`; the palette swatch
+  `#FF6A3D` remains the actual coral colour value it represents.
+- **One palette of eight colours** in the same order in the static stage and
+  the colour tab (`#FFB46E, #FF6A3D, #FFD9A0, #F4F1EA, #5ED6FF, #6C7BFF,
+  #B06CFF, #FF5C8A`), with the same white/coral selection ring.
+- **Clearer selection and glyphs.** The active mode card gets a warm border,
+  active tabs get a bold label plus a small under-dot (not colour alone), the
+  static glyph is now an outlined circle-with-dot matching its line-icon
+  siblings. Tab row padding matches the panel width.
+- **Cleaner main surface.** The mock connection capsule says only 已连接 (mock
+  identity appears once in the device line); the power-limit control gained a
+  one-line explanation of the R+G+B ≤ 255 cap.
+
 ## Self-test seams
 
 - `flighter-ui --settings` opens with the settings sheet visible;
