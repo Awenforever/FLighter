@@ -1,13 +1,14 @@
 //! Projection from IPC StateSnapshot to the Slint UI properties and callbacks.
 
 use flighter_core::color::Rgb;
-use flighter_core::config::Config;
+use flighter_core::config::{Config, UiLanguage};
 use flighter_core::ipc::{Request, Response, StateSnapshot};
 use flighter_core::model::{AudioMode, AudioSourceKind, Mode};
 use flighter_core::schedule::{ScheduleAction, ScheduleRule};
 use flighter_win::time::local_weekly_instant;
 use slint::{Color, ComponentHandle, ModelRc, VecModel, Weak};
 
+use crate::i18n;
 use crate::{ChoiceRow, LedDot, MainWindow, ScheduleRow, mode_from_i32};
 
 /// UI-side derived view of one daemon snapshot.
@@ -35,18 +36,28 @@ pub fn apply_state(window: &MainWindow, state: &UiState) {
     let config = &snapshot.config;
     let runtime = &snapshot.runtime;
 
+    // Switch the UI language before composing any translated strings.
+    i18n::apply(config.ui.language);
+    window.set_ui_language(match config.ui.language {
+        UiLanguage::System => 0,
+        UiLanguage::ZhCn => 1,
+        UiLanguage::EnUs => 2,
+    });
+
     window.set_connected(snapshot.device.connected);
     window.set_connection_text(
         (if snapshot.device.connected {
             if snapshot.device.mock {
-                "已连接".to_string()
+                i18n::t("已连接", "Connected")
+            } else if i18n::is_english() {
+                format!("Connected · {} LED", snapshot.device.led_count)
             } else {
                 format!("已连接 · {} LED", snapshot.device.led_count)
             }
         } else if runtime.suspended {
-            "系统已挂起".to_string()
+            i18n::t("系统已挂起", "System suspended")
         } else {
-            "灯带未连接".to_string()
+            i18n::t("灯带未连接", "Strip disconnected")
         })
         .into(),
     );
@@ -139,8 +150,19 @@ pub fn apply_state(window: &MainWindow, state: &UiState) {
     } else {
         snapshot.device.firmware.as_str()
     };
+    let backend_suffix = runtime
+        .capture_backend
+        .as_deref()
+        .map(|value| format!(" · {value}"))
+        .unwrap_or_default();
     window.set_device_text(
-        (if snapshot.device.mock {
+        (if i18n::is_english() {
+            if snapshot.device.mock {
+                format!("Mock device · Model {model} · Firmware {firmware}")
+            } else {
+                format!("Screen light bar · Model {model} · Firmware {firmware}")
+            }
+        } else if snapshot.device.mock {
             format!("模拟设备 · 型号 {model} · 固件 {firmware}")
         } else {
             format!("{} · 型号 {model} · 固件 {firmware}", snapshot.device.label)
@@ -148,20 +170,29 @@ pub fn apply_state(window: &MainWindow, state: &UiState) {
         .into(),
     );
     window.set_runtime_text(
-        format!(
-            "实际输出 {:?} · {} fps · 已发送 {} 帧 · 丢弃 {} · 采集 {} · 拾音 {}{}",
-            runtime.actual_mode,
-            runtime.stream_fps,
-            runtime.frames_sent,
-            runtime.dropped_frames,
-            runtime.capture_active,
-            runtime.audio_active,
-            runtime
-                .capture_backend
-                .as_deref()
-                .map(|value| format!(" · {value}"))
-                .unwrap_or_default()
-        )
+        (if i18n::is_english() {
+            format!(
+                "Output {:?} · {} fps · sent {} frames · dropped {} · capture {} · audio {}{}",
+                runtime.actual_mode,
+                runtime.stream_fps,
+                runtime.frames_sent,
+                runtime.dropped_frames,
+                runtime.capture_active,
+                runtime.audio_active,
+                backend_suffix
+            )
+        } else {
+            format!(
+                "实际输出 {:?} · {} fps · 已发送 {} 帧 · 丢弃 {} · 采集 {} · 拾音 {}{}",
+                runtime.actual_mode,
+                runtime.stream_fps,
+                runtime.frames_sent,
+                runtime.dropped_frames,
+                runtime.capture_active,
+                runtime.audio_active,
+                backend_suffix
+            )
+        })
         .into(),
     );
     let error = runtime.last_error.clone().unwrap_or_default();
@@ -179,17 +210,22 @@ pub fn apply_state(window: &MainWindow, state: &UiState) {
     let next = runtime
         .schedule_next_minutes
         .map(format_minutes)
-        .unwrap_or_else(|| "无即将到来的边界".into());
+        .unwrap_or_else(|| i18n::t("无即将到来的边界", "No upcoming boundary"));
+    let active_rule = runtime
+        .active_schedule_rule
+        .clone()
+        .unwrap_or_else(|| i18n::t("当前无生效规则", "No active rule"));
+    let locked_suffix = if runtime.locked {
+        i18n::t(" · 已锁屏", " · locked")
+    } else {
+        String::new()
+    };
     window.set_schedule_text(
-        format!(
-            "{} · 下一次变化 {}{}",
-            runtime
-                .active_schedule_rule
-                .clone()
-                .unwrap_or_else(|| "当前无生效规则".into()),
-            next,
-            if runtime.locked { " · 已锁屏" } else { "" }
-        )
+        (if i18n::is_english() {
+            format!("{active_rule} · next change {next}{locked_suffix}")
+        } else {
+            format!("{active_rule} · 下一次变化 {next}{locked_suffix}")
+        })
         .into(),
     );
 
@@ -201,10 +237,11 @@ pub fn apply_state(window: &MainWindow, state: &UiState) {
             id: display.id.clone().into(),
             label: display.name.clone().into(),
             detail: if display.primary {
-                "主显示器".into()
+                i18n::t("主显示器", "Primary display")
             } else {
-                "扩展显示器".into()
-            },
+                i18n::t("扩展显示器", "Secondary display")
+            }
+            .into(),
             active: config.capture.display_id.as_deref() == Some(display.id.as_str())
                 || (config.capture.display_id.is_none() && display.primary),
         })
@@ -220,10 +257,11 @@ pub fn apply_state(window: &MainWindow, state: &UiState) {
             id: device.id.clone().into(),
             label: device.name.clone().into(),
             detail: if device.is_default {
-                "系统默认".into()
+                i18n::t("系统默认", "System default")
             } else {
-                "可用".into()
-            },
+                i18n::t("可用", "Available")
+            }
+            .into(),
             active: config.audio.device_id.as_deref() == Some(device.id.as_str())
                 || (config.audio.device_id.is_none() && device.is_default),
         })
@@ -241,13 +279,19 @@ pub fn apply_state(window: &MainWindow, state: &UiState) {
 
 pub fn set_disconnected(window: &MainWindow) {
     window.set_connected(false);
-    window.set_connection_text("后台未运行".into());
+    window.set_connection_text(i18n::t("后台未运行", "Daemon not running").into());
     window.set_live(false);
     window.set_power(false);
     window.set_mode(0);
-    window.set_headline("后台引擎未运行".into());
-    window.set_subline("请先启动 FLighter 后台；灯光状态仍保存在本地".into());
-    window.set_hero_status("离线".into());
+    window.set_headline(i18n::t("后台引擎未运行", "Background engine is not running").into());
+    window.set_subline(
+        i18n::t(
+            "请先启动 FLighter 后台；灯光状态仍保存在本地",
+            "Start the FLighter daemon first; lighting settings remain saved locally",
+        )
+        .into(),
+    );
+    window.set_hero_status(i18n::t("离线", "Offline").into());
 }
 
 fn mode_index(mode: Mode) -> i32 {
@@ -313,114 +357,160 @@ fn hero_text(state: &StateSnapshot) -> (&'static str, String, String, String) {
     if runtime.suspended {
         return (
             "SYSTEM SLEEP",
-            "系统已挂起".into(),
-            "唤醒后会核对日程并重新连接灯带".into(),
-            "挂起".into(),
+            i18n::t("系统已挂起", "System suspended"),
+            i18n::t(
+                "唤醒后会核对日程并重新连接灯带",
+                "After wake-up it re-checks schedules and reconnects the strip",
+            ),
+            i18n::t("挂起", "Suspended"),
         );
     }
     if !state.device.connected {
         return (
             "WAITING FOR LIGHT",
-            "等待灯带".into(),
-            "后台会自动重试连接；已有设置不会丢失".into(),
-            "未连接".into(),
+            i18n::t("等待灯带", "Waiting for strip"),
+            i18n::t(
+                "后台会自动重试连接；已有设置不会丢失",
+                "The daemon retries automatically; your settings are kept",
+            ),
+            i18n::t("未连接", "Disconnected"),
         );
     }
     if runtime.locked && config.behavior.off_when_locked {
         return (
             "LOCKED",
-            "已锁屏".into(),
-            "解锁后恢复之前的模式与亮度".into(),
-            "锁屏熄灭".into(),
+            i18n::t("已锁屏", "Locked"),
+            i18n::t(
+                "解锁后恢复之前的模式与亮度",
+                "Unlock restores the previous mode and brightness",
+            ),
+            i18n::t("锁屏熄灭", "Off while locked"),
         );
     }
     match runtime.actual_mode {
         Mode::Off => (
             "LIVE LIGHT",
-            "灯光已关闭".into(),
-            "从下方选择一种光，或调整亮度重新点亮".into(),
-            "未点亮".into(),
+            i18n::t("灯光已关闭", "Lights are off"),
+            i18n::t(
+                "从下方选择一种光，或调整亮度重新点亮",
+                "Pick a mode below, or adjust brightness to light it",
+            ),
+            i18n::t("未点亮", "Not lit"),
         ),
         Mode::Screen => {
             let fps = runtime.stream_fps.round() as i32;
             let (subline, status) = if !runtime.capture_active {
-                ("正在建立桌面采集…".to_string(), "准备中".to_string())
+                (
+                    i18n::t("正在建立桌面采集…", "Starting desktop capture…"),
+                    i18n::t("准备中", "Preparing"),
+                )
             } else if fps >= 1 {
-                (format!("桌面实时取色 · 约 {fps} fps"), "运行中".to_string())
+                (
+                    if i18n::is_english() {
+                        format!("Sampling the desktop · ~{fps} fps")
+                    } else {
+                        format!("桌面实时取色 · 约 {fps} fps")
+                    },
+                    i18n::t("运行中", "Running"),
+                )
             } else {
                 (
-                    "桌面实时取色 · 等待画面变化".to_string(),
-                    "已就绪".to_string(),
+                    i18n::t(
+                        "桌面实时取色 · 等待画面变化",
+                        "Sampling the desktop · waiting for changes",
+                    ),
+                    i18n::t("已就绪", "Ready"),
                 )
             };
-            ("SCREEN SYNC", "跟随屏幕".into(), subline, status)
+            (
+                "SCREEN SYNC",
+                i18n::t("跟随屏幕", "Following screen"),
+                subline,
+                status,
+            )
         }
         Mode::Audio => (
             "AUDIO REACTIVE",
             match config.audio.mode {
-                AudioMode::Spectrum => "频谱".to_string(),
-                AudioMode::Pulse => "律动".to_string(),
-                AudioMode::Flow => "流动".to_string(),
-                AudioMode::Meter => "电平".to_string(),
+                AudioMode::Spectrum => i18n::t("频谱", "Spectrum"),
+                AudioMode::Pulse => i18n::t("律动", "Pulse"),
+                AudioMode::Flow => i18n::t("流动", "Flow"),
+                AudioMode::Meter => i18n::t("电平", "Meter"),
             },
             format!(
                 "{}{}",
                 runtime
                     .audio_device
                     .clone()
-                    .unwrap_or_else(|| "正在打开拾音设备".into()),
+                    .unwrap_or_else(|| i18n::t("正在打开拾音设备", "Opening audio device")),
                 if runtime.audio_no_signal {
-                    " · 安静中"
+                    i18n::t(" · 安静中", " · quiet")
                 } else {
-                    ""
+                    String::new()
                 }
             ),
             if runtime.audio_active {
-                "拾音中".into()
+                i18n::t("拾音中", "Listening")
             } else {
-                "准备中".into()
+                i18n::t("准备中", "Preparing")
             },
         ),
         Mode::Static => (
             "STATIC COLOR",
             config.static_color.to_hex(),
-            format!("亮度 {}% · 从下方色点直接更换颜色", config.brightness),
-            "稳定输出".into(),
+            if i18n::is_english() {
+                format!(
+                    "Brightness {}% · pick a swatch below to change colour",
+                    config.brightness
+                )
+            } else {
+                format!("亮度 {}% · 从下方色点直接更换颜色", config.brightness)
+            },
+            i18n::t("稳定输出", "Steady"),
         ),
     }
 }
 
 fn schedule_row(index: usize, rule: &ScheduleRule) -> ScheduleRow {
     let days = if rule.days.len() == 7 {
-        "每天".to_string()
+        i18n::t("每天", "Every day")
     } else if rule.days.is_empty() {
-        "未选日期".to_string()
+        i18n::t("未选日期", "No days")
     } else {
+        let names = if i18n::is_english() {
+            ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        } else {
+            ["一", "二", "三", "四", "五", "六", "日"]
+        };
         rule.days
             .iter()
-            .map(|day| ["一", "二", "三", "四", "五", "六", "日"][usize::from(*day).min(6)])
+            .map(|day| names[usize::from(*day).min(6)])
             .collect::<Vec<_>>()
             .join(" ")
     };
     let action = match &rule.action {
-        ScheduleAction::Off => "关闭".to_string(),
+        ScheduleAction::Off => i18n::t("关闭", "Off"),
         ScheduleAction::On { mode, brightness } => {
             let name = match mode {
-                Some(Mode::Screen) => "同屏",
-                Some(Mode::Audio) => "拾音",
-                Some(Mode::Static) | None => "静态",
-                Some(Mode::Off) => "关闭",
+                Some(Mode::Screen) => i18n::t("同屏", "Screen"),
+                Some(Mode::Audio) => i18n::t("拾音", "Audio"),
+                Some(Mode::Static) | None => i18n::t("静态", "Static"),
+                Some(Mode::Off) => i18n::t("关闭", "Off"),
             };
             match brightness {
                 Some(level) => format!("{name} · {level}%"),
-                None => name.to_string(),
+                None => name,
             }
         }
     };
     ScheduleRow {
         index: index as i32,
         title: if rule.label.trim().is_empty() {
-            format!("日程 {}", index + 1).into()
+            if i18n::is_english() {
+                format!("Schedule {}", index + 1).into()
+            } else {
+                format!("日程 {}", index + 1).into()
+            }
         } else {
             rule.label.clone().into()
         },
@@ -432,7 +522,15 @@ fn schedule_row(index: usize, rule: &ScheduleRule) -> ScheduleRow {
 }
 
 fn format_minutes(minutes: u32) -> String {
-    if minutes < 60 {
+    if i18n::is_english() {
+        if minutes < 60 {
+            format!("{minutes} min later")
+        } else if minutes < 1440 {
+            format!("{} h {} min later", minutes / 60, minutes % 60)
+        } else {
+            format!("{} d {} h later", minutes / 1440, (minutes % 1440) / 60)
+        }
+    } else if minutes < 60 {
         format!("{minutes} 分钟后")
     } else if minutes < 1440 {
         format!("{} 小时 {} 分钟后", minutes / 60, minutes % 60)
@@ -578,6 +676,17 @@ pub fn wire_callbacks(window: &MainWindow, send: fn(&Weak<MainWindow>, Request))
     });
 
     let weak = window.as_weak();
+    window.on_set_ui_language(move |index| {
+        update_config(&weak, move |config| {
+            config.ui.language = match index {
+                1 => UiLanguage::ZhCn,
+                2 => UiLanguage::EnUs,
+                _ => UiLanguage::System,
+            };
+        });
+    });
+
+    let weak = window.as_weak();
     window.on_schedule_add(move |kind| {
         update_config(&weak, move |config| {
             let id = format!("rule-{}", config.schedules.len() + 1);
@@ -587,9 +696,9 @@ pub fn wire_callbacks(window: &MainWindow, send: fn(&Weak<MainWindow>, Request))
             config.schedules.push(ScheduleRule {
                 id,
                 label: if kind == 1 {
-                    "同屏开启".into()
+                    i18n::t("同屏开启", "Screen on")
                 } else {
-                    "夜间关闭".into()
+                    i18n::t("夜间关闭", "Night off")
                 },
                 enabled: true,
                 days: vec![0, 1, 2, 3, 4, 5, 6],

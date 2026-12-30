@@ -4,7 +4,7 @@
 
 FLighter 是一个面向 Windows 10/11 的原生 Rust 氛围灯控制器，用于替代 Electron 版 DX Light。它只保留真正有用的功能：**同屏、拾音、静态颜色、关闭**，并把稳定性、低延迟和低资源占用放在首位。
 
-**English:** FLighter is an independent, native Rust controller for DX-Light / Quiklight USB LED strips (`1A86:FE07`). The core, Windows engine, daemon and a native Slint UI are implemented and exercised end-to-end with the mock device. Hardware validation on the target strip (model 000603, firmware 1.9.4, 63 LEDs) started on 2026-12-30 after explicit owner authorization: protocol framing, static colour, screen sync, loopback audio, restart persistence and autostart were verified. Further validation covers the native UI flow on the real strip, real interactive lock/unlock, microphone capture on a second host, a hardware section-count sweep and tray actions on a second host. The full release gate (8 h soak, reconnect/sleep, performance comparison) is still in progress, so no installer or release is published yet. See [docs/ROADMAP.md](docs/ROADMAP.md) for the delivery gates.
+**English:** FLighter is an independent, native Rust controller for DX-Light / Quiklight USB LED strips (`1A86:FE07`). The core, Windows engine, daemon and a native Slint UI are implemented and exercised end-to-end with the mock device. Hardware validation on the target strip (model 000603, firmware 1.9.4, 63 LEDs) started on 2026-12-30 after explicit owner authorization: protocol framing, static colour, screen sync, loopback audio, restart persistence and autostart were verified. The native UI is bilingual (Simplified Chinese source plus a bundled English `en_US` translation with a language selector in Settings → Behaviour → Interface language; daemon messages follow the same setting). Further validation covers the native UI flow on the real strip, real interactive lock/unlock, microphone capture on a second host, a hardware section-count sweep and tray actions on a second host. The full release gate (8 h soak, reconnect/sleep, performance comparison) is still in progress, so no installer or release is published yet. See [docs/ROADMAP.md](docs/ROADMAP.md) for the delivery gates.
 
 ## 当前状态
 
@@ -36,7 +36,7 @@ FLighter 是一个面向 Windows 10/11 的原生 Rust 氛围灯控制器，用�
 - **可靠持久化（已实现）**：`%LOCALAPPDATA%\FLighter\config.json` + `config.last-good.json`，原子写、损坏恢复副本、versioned schema 逐字段默认；`FLIGHTER_DATA_DIR` 或 `--data-dir` 可重定向。
 - **登录自启（注册表开关已验证）**：每用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的独立值 `FLighter` → `"<daemon.exe>" --background`，不改厂商的 Run 值；`flighterctl autostart on|off` 与 UI 开关经 daemon 同步。只在真实设备 daemon 中调用，Mock 不改系统；真实“下次登录自动启动”仍需重启后确认。
 - **定时规则（逻辑与引擎已实现）**：周规则、本地时间、唤醒只应用一次当前窗口结果；手动修改保留到下一个边界。
-- **原生 UI（已实现）**：Slint 1.19.1 原生窗口（software/femtovg winit 后端），在事件循环线程上以 8 Hz 轮询本地命名管道快照（避免与命令回调争抢单客户端管道，连接带 25 ms 有界重试），不常驻 WebView；关窗只退出 UI 进程；设置抽屉分七个可切换页签（画面 / 拾音 / 布局 / 色彩 / 行为 / 日程 / 诊断）；自绘控件带 Slint 无障碍角色/标签/动作（button、slider、checkbox 及增减/设值动作）；详见 [docs/UI.md](docs/UI.md)。
+- **原生 UI（已实现）**：Slint 1.19.1 原生窗口（software/femtovg winit 后端），在事件循环线程上以 8 Hz 轮询本地命名管道快照（避免与命令回调争抢单客户端管道，连接带 25 ms 有界重试），不常驻 WebView；关窗只退出 UI 进程；设置抽屉分七个可切换页签（画面 / 拾音 / 布局 / 色彩 / 行为 / 日程 / 诊断）；自绘控件带 Slint 无障碍角色/标签/动作（button、slider、checkbox 及增减/设值动作）；界面文案支持简体中文与英文（`ui.language`：跟随系统 / 简体中文 / English，设置 → 行为 → 界面语言可切换；Slint `@tr` + 内嵌 `en_US` 翻译包，Rust 侧动态文案与 daemon 错误消息同步切换）。详见 [docs/UI.md](docs/UI.md)。
 - **厂商应用冲突检测（已实现，只读）**：live 模式连接前用 ToolHelp 进程名快照检查 `DX Light.exe` 等已知灯控进程；检测到就不打开 HID、不终止对方，并在 UI 错误里说明。`flighterctl doctor` 可单独查看。
 - **本地优先**：无账号、无遥测、无网络监听。
 
