@@ -60,10 +60,10 @@ and phone-camera screenshots); public notes record only the conclusions.
 
 ## 3. Release checklist (after hardware acceptance)
 
-- [ ] Version bumped to 1.0.0 in workspace Cargo.toml and UI About (currently 0.1.0; deferred until the final hardware gate).
+- [ ] Version bumped to 1.0.0 in workspace `Cargo.toml` (all crates inherit it; the UI About footer follows `CARGO_PKG_VERSION` automatically; currently 0.1.0; deferred until the final hardware gate).
 - [x] `scripts/package.ps1` (with Inno Setup 6.7.3 on the build host) produces portable zip, installer and SHA256SUMS locally; clean-checkout rebuild from a fresh clone (offline Cargo) also passed on the same host — a separate clean-host rebuild remains recommended before tagging.
 - [x] Inno Setup per-user install / uninstall / upgrade tested (silent, non-admin, app data preserved).
 - [x] README/ROADMAP/NOTICE updated with HDR/rotation/black-bar limitations (README capability notes + docs/RELEASE_NOTES.md draft; HDR is refused explicitly, rotation/black bars are not implemented).
 - [x] Release notes draft lists known limitations and how to roll back to the vendor application ([docs/RELEASE_NOTES.md](RELEASE_NOTES.md)); keep it in sync and finalize at the 1.0.0 bump.
-- [ ] CI green on main; tag `v1.0.0`; GitHub Release with zip, installer and checksums.
+- [ ] CI green on main; tag `v1.0.0`; GitHub Release with zip, installer and checksums (procedure: [RELEASE_PROCEDURE.md](RELEASE_PROCEDURE.md)).
 - [ ] CollabCenter LOG records final evidence and residual risks.
