@@ -77,6 +77,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\capture-animatio
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\soak-mock.ps1 -BinDir target\release -Seconds 120
 # Windows UI Automation 无障碍实测：经 UIA 模式驱动模式键/亮度滑块/设置页签/色板/开关（Mock 设备）
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\uia-accessibility-check.ps1 -BinDir target\release
+# 平台事件：向隐藏平台窗口投递锁屏/解锁、挂起/恢复、显示变化消息并验证引擎状态收敛（Mock 设备，无界面）
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\platform-events-check.ps1 -BinDir target\release
 ```
 
 Mock 模式不打开 HID，不读写自启项，不修改厂商应用；同屏模式仍会读取本机桌面并计算真实采样色。真实设备探针/自启需显式 `--allow-hardware` 或 `flighterctl autostart on|off`，厂商进程运行时探针拒绝打开设备。
