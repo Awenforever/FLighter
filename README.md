@@ -4,11 +4,17 @@
 
 FLighter 是一个面向 Windows 10/11 的原生 Rust 氛围灯控制器，用于替代 Electron 版 DX Light。它只保留真正有用的功能：**同屏、拾音、静态颜色、关闭**，并把稳定性、低延迟和低资源占用放在首位。
 
-**English:** FLighter is an independent, native Rust controller for DX-Light / Quiklight USB LED strips (`1A86:FE07`). The project is in early development and does not yet ship a usable device-control build. See [docs/ROADMAP.md](docs/ROADMAP.md) for the delivery gates.
+**English:** FLighter is an independent, native Rust controller for DX-Light / Quiklight USB LED strips (`1A86:FE07`). The core, Windows engine, daemon and a native Slint UI are implemented and exercised end-to-end with the mock device. Real-hardware validation is still gated on an explicit low-light test window, so no installer or release is published yet. See [docs/ROADMAP.md](docs/ROADMAP.md) for the delivery gates.
 
 ## 当前状态
 
-仓库处于 **v0.1.0-dev 工程启动阶段**：工作区骨架、协议编解码基础、研究记录与工程约束已建立。当前构建**不能控制灯带**，也没有可发布安装包。请暂时继续使用你原有的控制软件，并不要在它运行时启动任何实验性构建。
+仓库处于 **v0.1.0-dev**：
+
+- **已实现并通过本地测试**：核心协议/配置/颜色与音频数学（65 个测试）、Mock 设备、Windows 引擎（DXGI Desktop Duplication + D3D11 计算着色器按 LED 分区采样、静态桌面 GDI 首帧、WASAPI 系统回环/麦克风 + 1024 点 FFT、原生 SetupAPI HID 传输、命名管道 IPC、单实例、按用户计划任务自启、锁屏/挂起/显示变化事件、托盘尽力而为）、后台 daemon、`flighterctl` 与 Slint 原生界面。
+- **已做 Mock 端到端验收**：模式切换（静态/同屏/拾音/关闭）、亮度/颜色/配置更新、debounce 落盘与重启恢复、UI 回调驱动真实快照（`flighter-ui --selftest`）、4K 显示器上的界面实窗截图（见 [docs/UI.md](docs/UI.md)）。
+- **尚未做**：真实灯带上的协议/帧率/编码探索，HDR 与旋转采集，真实睡眠/锁屏/重启/8 小时浸泡，性能与厂商对比，安装器与发布。当前构建**不应在厂商 DX Light 运行时接触硬件**；界面与引擎默认只在 Mock 或清晰授权的低亮度探针下验证。
+
+![Static colour](docs/screenshots/static.png)
 
 ## 兼容硬件
 
@@ -21,15 +27,15 @@ FLighter 是一个面向 Windows 10/11 的原生 Rust 氛围灯控制器，用�
 
 其他型号、BLE / 2.4G dongle 变体、Linux 与 macOS 不在 1.0 范围内。
 
-## 目标能力
+## 能力与实现状态
 
-- **同屏**：DXGI Desktop Duplication + D3D11 GPU 边缘采样，线性光平均、HDR 色调映射、黑边检测、帧率安全上限与最新帧覆盖。
-- **拾音**：WASAPI 系统输出 loopback 与麦克风输入；四种随音乐变化的模式，真实的无声/独占设备提示。
-- **静态颜色与关闭**：校准后的静态色、亮度与默认开启的功耗保护。
-- **可靠的持久化**：Desired State 原子落盘，睡眠、重启、拔插和显示/音频拓扑变化后自动恢复。
-- **登录自启**：每用户计划任务，无需管理员权限。
-- **定时规则**：按星期与时间切换开关/预设；唤醒时按当前窗口收敛，不重放过期操作。
-- **原生 UI**：Slint 原生窗口，托盘常驻，窗口按需打开；不使用常驻 WebView。
+- **同屏（SDR 已实现，HDR 未完成）**：DXGI Desktop Duplication + D3D11 计算着色器在线性光下平均 8×8 分区，CPU 只读取 63 个 RGBA32F 像素；静态桌面用 GDI 缩略首帧补种；最新帧覆盖，非对称帧预算上限 30 fps（Mock 可到 60）。
+- **拾音（已实现）**：WASAPI 系统输出回环或麦克风；1024 点 Hann FFT、512 hop、16 个对数频带、RMS、谱质心、spectral-flux onset、立体声平衡；频谱/律动/流动/电平四种模式与四套调色板；静音超时喂零，显示“安静中”。
+- **静态颜色与关闭（已实现）**：在线性光下统一计算亮度、饱和度、伽马、白平衡与功耗上限。
+- **可靠持久化（已实现）**：`%LOCALAPPDATA%\FLighter\config.json` + `config.last-good.json`，原子写、损坏恢复副本、versioned schema 逐字段默认；`FLIGHTER_DATA_DIR` 或 `--data-dir` 可重定向。
+- **登录自启（命令构造已测试，未在真实登录会话验证）**：每用户计划任务 `FLighter`（`ONLOGON`、5 分钟延迟、`/RL LIMITED`），只在真实设备 daemon 中调用，Mock 不改系统。
+- **定时规则（逻辑与引擎已实现）**：周规则、本地时间、唤醒只应用一次当前窗口结果；手动修改保留到下一个边界。
+- **原生 UI（已实现）**：Slint 1.19.1 原生窗口（software/femtovg winit 后端），轮询本地命名管道快照（8 Hz），不常驻 WebView；关窗只退出 UI 进程；详见 [docs/UI.md](docs/UI.md)。
 - **本地优先**：无账号、无遥测、无网络监听。
 
 ## 架构
@@ -44,7 +50,22 @@ crates/
   flighterctl/      诊断、Mock 回放与受控硬件探针
 ```
 
-详细设计见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/PROTOCOL.md](docs/PROTOCOL.md) 与 [docs/PRIOR_ART.md](docs/PRIOR_ART.md)。
+详细设计见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/PROTOCOL.md](docs/PROTOCOL.md)、[docs/UI.md](docs/UI.md) 与 [docs/PRIOR_ART.md](docs/PRIOR_ART.md)。
+
+## 用 Mock 设备运行（不接触灯带）
+
+```powershell
+cargo build -p flighter-daemon -p flighter-ui -p flighterctl
+.\target\debug\flighter-daemon.exe --mock-device --data-dir .\scratch\dev-data
+.\target\debug\flighter-ui.exe
+.\target\debug\flighterctl.exe state          # 查看实际/期望状态、设备、采集与实时灯色
+.\target\debug\flighterctl.exe mode screen    # screen | audio | static | off
+.\target\debug\flighterctl.exe brightness 70
+.\target\debug\flighterctl.exe config         # 当前完整配置 JSON
+```
+
+Mock 模式不打开 HID，不读写任务计划，不修改厂商应用；同屏模式仍会读取本机桌面并计算真实采样色。
+如果桌面合成器无法提供 OpenGL，可设置 `SLINT_BACKEND=winit-software` 使用软件渲染（本仓库的实窗截图即如此拍摄）。
 
 ## 本地构建
 
@@ -68,4 +89,4 @@ cargo build --workspace --release
 
 ## 许可与致谢
 
-[MIT](LICENSE)。第三方研究与复用致谢见 [NOTICE.md](NOTICE.md)。FLighter 与 Robobloq、DX-Light 等厂商无关联。
+FLighter 自己的源代码以 [MIT](LICENSE) 发布。UI 使用 **Slint 1.19.1**，按其 triple license 中的 royalty-free 选项使用，并在设置页底部通过 `AboutSlint` 展示署名；Slint 等第三方组件适用其各自的许可条款。第三方研究与复用致谢见 [NOTICE.md](NOTICE.md)。FLighter 与 Robobloq、DX-Light 等厂商无关联。

@@ -8,4 +8,7 @@ repository.workspace = true
 
 [dependencies]
 flighter-core = { workspace = true }
-
+flighter-device = { workspace = true }
+flighter-win = { path = "../flighter-win" }
+crossbeam-channel = "0.5"
+serde_json = { workspace = true }

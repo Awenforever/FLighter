@@ -20,6 +20,7 @@ repository = "https://github.com/Awenforever/FLighter"
 flighter-core = { path = "crates/flighter-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+flighter-device = { path = "crates/flighter-device" }
 
 [profile.release]
 opt-level = 3
