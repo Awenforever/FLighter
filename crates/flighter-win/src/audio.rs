@@ -478,6 +478,50 @@ mod tests {
     }
 
     #[test]
+    #[ignore]
+    fn diagnose_capture_mix_formats() {
+        let _ = windows_core::init_mta();
+        let enumerator = DeviceEnumerator::new().unwrap();
+        let default = enumerator.get_default_device(Direction::Capture).unwrap();
+        for device in [default] {
+            let name = device.get_friendlyname().unwrap_or_default();
+            println!("DEFAULT CAPTURE: {name}");
+            let client = device.get_iaudioclient().unwrap();
+            let period = client.get_device_period();
+            println!("   device_period: {period:?}");
+            let (def_time, min_time) = period.unwrap_or((100000, 30000));
+            let mix = client.get_mixformat().unwrap();
+            println!(
+                "   mix: rate={} ch={} bits={} block={}",
+                mix.get_samplespersec(),
+                mix.get_nchannels(),
+                mix.get_bitspersample(),
+                mix.get_blockalign()
+            );
+            let desired = WaveFormat::new(32, 32, SampleType::Float, SAMPLE_RATE as usize, CHANNELS, None);
+            let attempts: Vec<(&str, WaveFormat, StreamMode)> = vec![
+                ("events 48k2 auto min", desired.clone(), StreamMode::EventsShared { autoconvert: true, buffer_duration_hns: min_time }),
+                ("events 48k2 auto def", desired.clone(), StreamMode::EventsShared { autoconvert: true, buffer_duration_hns: def_time }),
+                ("events 48k2 auto 0", desired.clone(), StreamMode::EventsShared { autoconvert: true, buffer_duration_hns: 0 }),
+                ("events 48k2 auto 2def", desired.clone(), StreamMode::EventsShared { autoconvert: true, buffer_duration_hns: def_time * 2 }),
+                ("events 44100/2 auto min", WaveFormat::new(32, 32, SampleType::Float, 44100, 2, None), StreamMode::EventsShared { autoconvert: true, buffer_duration_hns: min_time }),
+                ("events mix auto=false def", mix.clone(), StreamMode::EventsShared { autoconvert: false, buffer_duration_hns: def_time }),
+                ("events mix auto=false 0", mix.clone(), StreamMode::EventsShared { autoconvert: false, buffer_duration_hns: 0 }),
+                ("polling mix auto=false def", mix.clone(), StreamMode::PollingShared { autoconvert: false, buffer_duration_hns: def_time }),
+                ("polling 48k2 auto def", desired.clone(), StreamMode::PollingShared { autoconvert: true, buffer_duration_hns: def_time }),
+            ];
+            for (label, fmt, mode) in attempts {
+                let mut c = device.get_iaudioclient().unwrap();
+                let r = c.initialize_client(&fmt, Direction::Capture, mode, None);
+                println!("   {label}: {:?}", r.as_ref().map(|()| "OK").map_err(|e| e.to_string()));
+                if r.is_ok() {
+                    let _ = c.stop_stream();
+                }
+            }
+        }
+    }
+
+    #[test]
     fn silence_has_no_energy_and_no_onset() {
         let mut analyzer = AudioAnalyzer::new().unwrap();
         let silence = vec![0.0_f32; 4800 * 2];
