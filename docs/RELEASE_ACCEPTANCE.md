@@ -13,13 +13,14 @@ is resolved or explicitly waived in writing.
 | Formatting, clippy (-D warnings), unit tests, release build | CI workflow `check` on windows-latest | **Done** (green on main) |
 | Core logic (protocol, colour, layout, config, schedules, audio DSP) | `cargo test --workspace` (core 65 tests) | **Done** |
 | Mock transport + device session | device crate tests (8) | **Done** |
-| Windows layer (storage recovery, IPC pipe, conflict detection, audio analyzer, autostart command quoting, desktop format guard, window smoke) | flighter-win tests (20 passed + 1 ignored desktop capture smoke) | **Done** |
+| Windows layer (storage recovery, IPC pipe, conflict detection, audio analyzer, autostart command quoting, desktop format guard, frame-change helper, window smoke) | flighter-win tests (21 passed + 1 ignored desktop capture smoke) | **Done** |
 | Daemon engine state machine (mode/power/brightness/colour, lock, suspend/resume, config normalization, schedule boundary and manual override) | `cargo test -p flighter-daemon` (5) | **Done** |
 | End-to-end mock daemon + UI callbacks | `scripts/acceptance-mock.ps1 -WithUi` (29 checks) | **Done** |
 | Desktop capture smoke on a real 4K SDR display (GDI seed + DXGI attach) | `cargo test -p flighter-win live_desktop_sampling_smoke -- --ignored` | **Done locally** (SDR only; not run in CI) |
 | UI screenshots reviewed blind | `docs/UI.md` review log (rounds 1–2 completed; 3 optional) | **Done (rounds 1–2)** |
-| Release profile end-to-end | `cargo build --workspace --release`; `scripts/acceptance-mock.ps1 -BinDir target\release -WithUi` | **Done locally**: 29/29 checks on release binaries |
-| Portable zip packaging | `scripts/package.ps1` | **Done locally**: FLighter-0.1.0-win64-portable.zip (8.75 MB) + SHA256SUMS.txt built from release binaries (gitignored `dist/`) |
+| Release profile end-to-end | `cargo build --workspace --release`; `scripts/acceptance-mock.ps1 -BinDir target\release -WithUi` | **Done locally**: 29/29 checks on release binaries (twice consecutively after fixing update_config retry) |
+| Screen-sync follows desktop changes (mock device) | `scripts/capture-animation-check.ps1` (topmost animated WinForms probe; asserts frames and live_leds change while animating and stop when idle) | **Done locally**: 5/5 on debug and release. On this host Desktop Duplication never delivered frame events (virtual display adapter), so the adaptive GDI fallback carried the stream: release ~6.5 fps during animation, 0 frames when idle, daemon ~60 MB working set at 5 s. DXGI frame delivery itself still needs a normal-GPU/real-hardware check. |
+| Portable zip packaging | `scripts/package.ps1` | **Done locally**: FLighter-0.1.0-win64-portable.zip (8,754,370 bytes, SHA256 04aee0bb…ea2e98) + SHA256SUMS.txt built from release binaries (gitignored `dist/`) |
 | Per-user installer compilation | `packaging/flighter.iss` via Inno Setup 6 | **Pending**: ISCC not installed on the dev host; compile and install/uninstall test still required |
 
 ## 2. Hardware validation (blocked on explicit lighting authorization)

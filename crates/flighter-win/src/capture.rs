@@ -17,9 +17,9 @@ use std::slice;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use flighter_core::color::{LinearRgb, MAX_LEDS, srgb_to_linear};
+use flighter_core::color::{LinearRgb, MAX_LEDS, Rgb, srgb_to_linear};
 use flighter_core::ipc::DisplayOption;
 use flighter_core::layout::LedZone;
 
@@ -118,8 +118,36 @@ pub enum CaptureEvent {
         display: DisplayOption,
         backend: String,
     },
+    /// True when the worker entered the adaptive GDI polling fallback because
+    /// Desktop Duplication produced no frame; false when DXGI frames resumed.
+    Fallback {
+        active: bool,
+    },
     Frame(CaptureFrame),
     Error(String),
+}
+
+pub const DXGI_BACKEND: &str = "DXGI Desktop Duplication (SDR, GPU zone sampler)";
+pub const GDI_FALLBACK_BACKEND: &str = "DXGI Desktop Duplication + GDI 自适应轮询回退";
+
+/// Compare two zone frames in 8-bit sRGB with a small tolerance so that
+/// deterministic rounding noise from repeated GDI thumbnail reads does not
+/// count as a desktop change.
+fn frame_changed(previous: &CaptureFrame, current: &CaptureFrame) -> bool {
+    if previous.len != current.len {
+        return true;
+    }
+    previous
+        .as_slice()
+        .iter()
+        .zip(current.as_slice())
+        .any(|(left, right)| {
+            let a = Rgb::from_linear(*left);
+            let b = Rgb::from_linear(*right);
+            i16::from(a.r).abs_diff(i16::from(b.r)) >= 3
+                || i16::from(a.g).abs_diff(i16::from(b.g)) >= 3
+                || i16::from(a.b).abs_diff(i16::from(b.b)) >= 3
+        })
 }
 
 fn wide_string(bytes: &[u16]) -> String {
@@ -231,6 +259,28 @@ fn select_output(requested: Option<&str>) -> Result<SelectedOutput, String> {
     }
     if candidates.is_empty() {
         return Err("no attached desktop outputs found".into());
+    }
+    if std::env::var_os("FLIGHTER_DEBUG_DXGI").is_some() {
+        for (adapter, _, display, desc) in &candidates {
+            let adapter_name = unsafe { adapter.GetDesc() }
+                .map(|details| {
+                    let end = details
+                        .Description
+                        .iter()
+                        .position(|unit| *unit == 0)
+                        .unwrap_or(details.Description.len());
+                    String::from_utf16_lossy(&details.Description[..end])
+                })
+                .unwrap_or_else(|_| "unknown adapter".into());
+            eprintln!(
+                "dxgi candidate: display={} name={} attached={} primary={} adapter={}",
+                display.id,
+                display.name,
+                desc.AttachedToDesktop.as_bool(),
+                display.primary,
+                adapter_name
+            );
+        }
     }
     let chosen = requested
         .and_then(|wanted| {
@@ -731,20 +781,82 @@ pub fn spawn_capture_worker(
                     Ok(sampler) => {
                         emit(CaptureEvent::Ready {
                             display: sampler.display(),
-                            backend: "DXGI Desktop Duplication (SDR, GPU zone sampler)".into(),
+                            backend: DXGI_BACKEND.into(),
                         });
                         // Desktop Duplication does not deliver a frame until the
                         // desktop changes. Seed the initial colour with one cheap
                         // GDI thumbnail so a static desktop still lights correctly
                         // when the user switches into screen-sync mode.
+                        let mut last_emitted: Option<CaptureFrame> = None;
                         match sampler.gdi_seed() {
-                            Ok(frame) => emit(CaptureEvent::Frame(frame)),
+                            Ok(frame) => {
+                                last_emitted = Some(frame);
+                                emit(CaptureEvent::Frame(frame));
+                            }
                             Err(error) => emit(CaptureEvent::Error(error)),
                         }
+                        // Some virtual/remote display environments accept
+                        // DuplicateOutput but never deliver a present event, so
+                        // acquire() only times out although the desktop changes
+                        // visibly. If DXGI has not produced a single frame after
+                        // a short grace period, fall back to adaptive GDI
+                        // thumbnail polling (fast while changing, slow when idle)
+                        // and return to pure DXGI as soon as a DXGI frame arrives.
+                        let mut saw_dxgi_frame = false;
+                        let mut last_dxgi_wait = Instant::now();
+                        let mut fallback_active = false;
+                        let mut last_gdi_poll = Instant::now() - Duration::from_secs(5);
+                        let mut last_change = Instant::now() - Duration::from_secs(5);
                         while !stop.load(Ordering::Relaxed) {
-                            match sampler.acquire(250) {
-                                Ok(Some(frame)) => emit(CaptureEvent::Frame(frame)),
-                                Ok(None) => {}
+                            match sampler.acquire(100) {
+                                Ok(Some(frame)) => {
+                                    if fallback_active {
+                                        fallback_active = false;
+                                        emit(CaptureEvent::Fallback { active: false });
+                                    }
+                                    saw_dxgi_frame = true;
+                                    last_dxgi_wait = Instant::now();
+                                    last_emitted = Some(frame);
+                                    emit(CaptureEvent::Frame(frame));
+                                }
+                                Ok(None) => {
+                                    if !saw_dxgi_frame
+                                        && last_dxgi_wait.elapsed() >= Duration::from_millis(1200)
+                                    {
+                                        if !fallback_active {
+                                            fallback_active = true;
+                                            last_change =
+                                                Instant::now() - Duration::from_millis(1600);
+                                            emit(CaptureEvent::Fallback { active: true });
+                                        }
+                                        let interval = if last_change.elapsed()
+                                            < Duration::from_millis(1500)
+                                        {
+                                            Duration::from_millis(66)
+                                        } else {
+                                            Duration::from_millis(500)
+                                        };
+                                        if last_gdi_poll.elapsed() >= interval {
+                                            last_gdi_poll = Instant::now();
+                                            match sampler.gdi_seed() {
+                                                Ok(frame) => {
+                                                    let changed = last_emitted
+                                                        .as_ref()
+                                                        .map(|previous| {
+                                                            frame_changed(previous, &frame)
+                                                        })
+                                                        .unwrap_or(true);
+                                                    if changed {
+                                                        last_emitted = Some(frame);
+                                                        last_change = Instant::now();
+                                                        emit(CaptureEvent::Frame(frame));
+                                                    }
+                                                }
+                                                Err(error) => emit(CaptureEvent::Error(error)),
+                                            }
+                                        }
+                                    }
+                                }
                                 Err(error) => {
                                     emit(CaptureEvent::Error(error));
                                     break;
@@ -781,6 +893,19 @@ mod tests {
         assert!(source.contains("void main"));
         assert!(source.contains("float4 Zone[128]"));
         assert!(source.contains("srgb_to_linear"));
+    }
+
+    #[test]
+    fn frame_change_detection_ignores_tiny_rounding_noise() {
+        let base = CaptureFrame::new([LinearRgb::new(0.2, 0.3, 0.4); MAX_LEDS], 8);
+        let nearly_same = CaptureFrame::new([LinearRgb::new(0.2005, 0.3005, 0.4005); MAX_LEDS], 8);
+        assert!(!frame_changed(&base, &nearly_same));
+        let mut samples = [LinearRgb::new(0.2, 0.3, 0.4); MAX_LEDS];
+        samples[3] = LinearRgb::new(0.9, 0.1, 0.1);
+        let changed = CaptureFrame::new(samples, 8);
+        assert!(frame_changed(&base, &changed));
+        let other_len = CaptureFrame::new([LinearRgb::new(0.2, 0.3, 0.4); MAX_LEDS], 9);
+        assert!(frame_changed(&base, &other_len));
     }
 
     #[test]

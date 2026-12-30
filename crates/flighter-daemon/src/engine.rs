@@ -629,6 +629,14 @@ impl Engine {
                 self.runtime.last_error = None;
                 self.revision = self.revision.wrapping_add(1);
             }
+            CaptureEvent::Fallback { active } => {
+                self.runtime.capture_backend = Some(if active {
+                    flighter_win::capture::GDI_FALLBACK_BACKEND.into()
+                } else {
+                    flighter_win::capture::DXGI_BACKEND.into()
+                });
+                self.revision = self.revision.wrapping_add(1);
+            }
             CaptureEvent::Frame(frame) => {
                 self.runtime.capture_active = true;
                 let count = self.led_count().min(frame.as_slice().len());

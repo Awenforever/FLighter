@@ -27,7 +27,7 @@ fn connect() -> Option<PipeClient> {
 /// Connect with bounded retries. Between two short-lived clients the daemon
 /// needs a moment to re-arm its single named-pipe instance; without retries a
 /// command sent right after another request could be dropped as disconnected.
-fn connect_retry(attempts: usize, delay_ms: u64) -> Option<PipeClient> {
+pub(crate) fn connect_retry(attempts: usize, delay_ms: u64) -> Option<PipeClient> {
     for _ in 0..attempts {
         if let Ok(client) = PipeClient::connect() {
             return Some(client);
