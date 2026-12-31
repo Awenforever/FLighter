@@ -252,3 +252,57 @@ msgstr "Device & diagnostics"
 
 msgid "实际输出状态来自后台引擎；界面只发送明确指令。"
 msgstr "Actual output state comes from the background engine; the UI only sends explicit commands."
+
+msgid "卸载 FLighter"
+msgstr "Uninstall FLighter"
+
+msgid "卸载会移除程序文件和快捷方式，但保留你的设置。"
+msgstr "Uninstalling removes the program files and shortcuts but keeps your settings."
+
+msgid "原生、轻量的桌面氛围灯。先完成下面几项，随即开始。"
+msgstr "A native, lightweight ambient light for your desk. Finish these few steps to get started."
+
+msgid "启动时自动检查更新"
+msgstr "Check for updates at startup"
+
+msgid "外观主题"
+msgstr "Appearance"
+
+msgid "完成并开始"
+msgstr "Get started"
+
+msgid "开始之前"
+msgstr "Before you start"
+
+msgid "当前是便携版：直接删除程序文件夹即可。设置保存在 %LOCALAPPDATA% 下的 FLighter 文件夹，可按需删除。"
+msgstr "Portable copy: simply delete the program folder. Settings live in the FLighter folder under %LOCALAPPDATA% and can be deleted if you want."
+
+msgid "打开卸载程序"
+msgstr "Open uninstaller"
+
+msgid "检查 GitHub Releases 获取新版本；安装包会先校验 SHA-256 再运行。"
+msgstr "Check GitHub Releases for a new version; the installer is verified with SHA-256 before it runs."
+
+msgid "检查更新"
+msgstr "Check for updates"
+
+msgid "欢迎使用 FLighter"
+msgstr "Welcome to FLighter"
+
+msgid "浅色"
+msgstr "Light"
+
+msgid "深色"
+msgstr "Dark"
+
+msgid "点击「打开卸载程序」启动系统卸载程序；安装器会先关闭正在运行的 FLighter。卸载后如需彻底清除设置，请删除 %LOCALAPPDATA% 下的 FLighter 文件夹。"
+msgstr "Click 'Open uninstaller' to start the system uninstaller; it closes any running FLighter first. To remove settings completely afterwards, delete the FLighter folder under %LOCALAPPDATA%."
+
+msgid "请先退出 DX Light 等厂商灯控应用——同一时间只允许一个程序控制灯带。"
+msgstr "Quit DX Light or any other vendor lighting app first — only one program may control the strip at a time."
+
+msgid "跟随系统，或手动选择浅色、深色主题。"
+msgstr "Follow Windows, or pick the light or dark theme."
+
+msgid "软件更新"
+msgstr "Software update"

@@ -165,6 +165,10 @@ function Toggle-Named([string]$Name) {
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $dataDir = Join-Path (Join-Path $root $DataRoot) ("uia-" + $stamp)
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+# Seed a config that skips the first-run welcome overlay and disables the
+# background GitHub update check so the automation is deterministic and offline.
+$seedPath = Join-Path $dataDir "config.json"
+[IO.File]::WriteAllText($seedPath, '{"schema_version":1,"ui":{"language":"system","theme":"system","onboarding_done":true},"update":{"auto_check":false}}', (New-Object System.Text.UTF8Encoding($false)))
 $daemonProc = $null
 $uiProc = $null
 Write-Output ("FLighter UIA accessibility check  bin=" + $bin)

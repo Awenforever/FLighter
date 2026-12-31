@@ -13,7 +13,7 @@ mod i18n;
 
 use std::time::Duration;
 
-use bridge::UiState;
+use bridge::{UiState, UpdateController};
 use flighter_core::ipc::{IPC_PROTOCOL_VERSION, Request, Response};
 use flighter_core::model::Mode;
 use flighter_win::ipc::PipeClient;
@@ -66,15 +66,58 @@ fn send_and_apply(weak: &Weak<MainWindow>, request: Request) {
 }
 
 /// One poll tick on the UI thread: read the latest snapshot and render it.
-fn poll_once(weak: &Weak<MainWindow>) {
+fn poll_once(weak: &Weak<MainWindow>, updates: &UpdateController) {
     let Some(ui) = weak.upgrade() else { return };
     let Some(client) = connect_retry(12, 25) else {
         bridge::set_disconnected(&ui);
+        updates.publish(&ui);
         return;
     };
     match fetch_state(&client, Request::GetState) {
-        Some(state) => bridge::apply_state(&ui, &state),
+        Some(state) => {
+            let auto_check = state.snapshot.config.update.auto_check;
+            bridge::apply_state(&ui, &state);
+            updates.auto_check(auto_check);
+        }
         None => bridge::set_disconnected(&ui),
+    }
+    updates.publish(&ui);
+}
+
+/// A normal launch of flighter-ui.exe (Start menu, desktop shortcut, or the
+/// installer's post-install checkbox) starts the sibling background daemon
+/// when the single-instance pipe is not available yet. An already running
+/// daemon is left alone; the poll loop then picks up its state.
+fn ensure_daemon_started() -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let Some(dir) = exe.parent() else {
+        return false;
+    };
+    let daemon = dir.join("flighter-daemon.exe");
+    if !daemon.is_file() {
+        return false;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        match std::process::Command::new(&daemon)
+            .arg("--background")
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+        {
+            Ok(_) => true,
+            Err(error) => {
+                eprintln!("FLighter UI: could not start flighter-daemon: {error}");
+                false
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        false
     }
 }
 
@@ -93,7 +136,10 @@ fn main() {
     let window = MainWindow::new().expect("create FLighter window");
     window.set_app_version(env!("CARGO_PKG_VERSION").into());
     i18n::apply(configured_language());
-    bridge::wire_callbacks(&window, send_and_apply);
+    bridge::apply_theme_for(&window, flighter_core::config::UiTheme::System);
+    window.set_uninstall_available(flighter_win::update::installed_uninstaller().is_some());
+    let updates = UpdateController::new();
+    bridge::wire_callbacks(&window, send_and_apply, &updates);
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     // Optional entry points used by documentation screenshots and tests.
@@ -168,7 +214,13 @@ fn main() {
         },
         None => {
             bridge::set_disconnected(&window);
-            eprintln!("FLighter daemon is not running; start flighter-daemon first");
+            if ensure_daemon_started() {
+                eprintln!(
+                    "FLighter daemon was not running; started flighter-daemon in the background"
+                );
+            } else {
+                eprintln!("FLighter daemon is not running and could not be started");
+            }
         }
     }
 
@@ -176,8 +228,9 @@ fn main() {
     // contend for the daemon's single-client pipe.
     let poll_timer = Timer::default();
     let weak = window.as_weak();
+    let updates_poll = updates.clone();
     poll_timer.start(TimerMode::Repeated, Duration::from_millis(125), move || {
-        poll_once(&weak);
+        poll_once(&weak, &updates_poll);
     });
 
     if let Err(error) = window.run() {

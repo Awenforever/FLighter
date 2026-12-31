@@ -1,6 +1,45 @@
 // FLighter native UI — warm graphite, live light as the only saturated colour.
 
 import { ScrollView, AboutSlint } from "std-widgets.slint";
+export global Theme {
+    in-out property <color> bg: #0A0C0F;
+    in-out property <color> bg-deep: #0A0B0E;
+    in-out property <color> panel: #121418;
+    in-out property <color> panel-2: #1C2027;
+    in-out property <color> inset: #101216;
+    in-out property <color> control: #15171C;
+    in-out property <color> control-hover: #1E2127;
+    in-out property <color> control-pressed: #282C34;
+    in-out property <color> border: #262A32;
+    in-out property <color> border-soft: #20242B;
+    in-out property <color> border-strong: #30353F;
+    in-out property <color> text: #F7F4EC;
+    in-out property <color> text-2: #DDDAD3;
+    in-out property <color> text-3: #AEB3BC;
+    in-out property <color> muted: #8A909A;
+    in-out property <color> dim: #7F8590;
+    in-out property <color> accent: #FF8A5C;
+    in-out property <color> accent-fill: #FF8A5C;
+    in-out property <color> track: #232730;
+    in-out property <color> knob: #F5F2EA;
+    in-out property <color> knob-border: #0F1115;
+    in-out property <color> good: #7BE4A6;
+    in-out property <color> warn-bg: #1B160F;
+    in-out property <color> warn-border: #4A3725;
+    in-out property <color> warn-text: #F0C79E;
+    in-out property <color> error-bg: #1C1212;
+    in-out property <color> error-border: #4E2A2A;
+    in-out property <color> error-text: #F3B2A8;
+    in-out property <color> danger-pressed: #3A2424;
+    in-out property <color> danger-text: #C7A3A0;
+    in-out property <color> active-bg: #2A1F19;
+    in-out property <color> active-border: #5A4033;
+    in-out property <color> active-border-strong: #8A4E36;
+    in-out property <color> active-text: #FFF3E8;
+    in-out property <color> led-off-border: #4A505C;
+    in-out property <color> on-accent: #1B130F;
+}
+
 
 export struct LedDot {
     x: float,
@@ -29,7 +68,7 @@ component LightSlider inherits Rectangle {
     in property <float> max: 1.0;
     in-out property <float> value: min;
     in property <bool> enabled: true;
-    in property <color> fill: #7A808B;
+    in property <color> fill: Theme.muted;
     in property <string> label: "";
     callback changed(float);
     callback released(float);
@@ -82,7 +121,7 @@ component LightSlider inherits Rectangle {
         width: parent.width;
         height: 6px;
         border-radius: 3px;
-        background: #232730;
+        background: Theme.track;
     }
     Rectangle {
         x: 0;
@@ -98,9 +137,9 @@ component LightSlider inherits Rectangle {
         width: 20px;
         height: 20px;
         border-radius: 10px;
-        background: #F5F2EA;
+        background: Theme.knob;
         border-width: 3px;
-        border-color: #0F1115;
+        border-color: Theme.knob-border;
     }
     ta := TouchArea {
         enabled: root.enabled;
@@ -128,7 +167,7 @@ component LightSlider inherits Rectangle {
         height: parent.height + 2px;
         border-radius: 10px;
         border-width: 1.5px;
-        border-color: #FF8A5C;
+        border-color: Theme.accent-fill;
     }
     key-focus := FocusScope {
         x: 0px;
@@ -188,9 +227,9 @@ component Toggle inherits Rectangle {
     width: 50px;
     height: 32px;
     border-radius: 16px;
-    background: root.checked ? #FF8A5C : #2A2E37;
+    background: root.checked ? Theme.accent-fill : Theme.track;
     border-width: key-focus.has-focus ? 2px : 0px;
-    border-color: #F7F4EC;
+    border-color: Theme.text;
     animate background { duration: 140ms; }
     Rectangle {
         x: root.checked ? parent.width - 26px : 4px;
@@ -198,7 +237,7 @@ component Toggle inherits Rectangle {
         width: 22px;
         height: 22px;
         border-radius: 11px;
-        background: #F7F4EC;
+        background: Theme.text;
         animate x { duration: 140ms; }
     }
     ta := TouchArea {
@@ -229,14 +268,14 @@ component ChoiceChip inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     height: 40px;
     border-radius: 20px;
-    background: root.active ? #2A1F19 : (ta.has-hover ? #1B1E24 : #13151A);
+    background: root.active ? Theme.active-bg : (ta.has-hover ? Theme.control-hover : Theme.panel);
     border-width: 1px;
-    border-color: key-focus.has-focus ? #F7F4EC : (root.active ? #FF8A5C : #242831);
+    border-color: key-focus.has-focus ? Theme.text : (root.active ? Theme.accent-fill : Theme.border);
     animate background, border-color { duration: 120ms; }
     horizontal-stretch: 1.0;
     Text {
         text: root.label;
-        color: root.active ? #FFF3E8 : #AEB3BC;
+        color: root.active ? Theme.active-text : Theme.text-3;
         font-size: 13px;
         font-weight: root.active ? 700 : 400;
         horizontal-alignment: center;
@@ -248,7 +287,7 @@ component ChoiceChip inherits Rectangle {
         width: 4px;
         height: 4px;
         border-radius: 2px;
-        background: #FF8A5C;
+        background: Theme.accent-fill;
     }
     ta := TouchArea { clicked => { key-focus.focus(); root.clicked(); } }
     key-focus := FocusScope {
@@ -274,9 +313,9 @@ component ChoiceRowView inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     height: 46px;
     border-radius: 12px;
-    background: root.active ? #1C1A19 : (ta.has-hover ? #181A1F : #121418);
+    background: root.active ? Theme.active-bg : (ta.has-hover ? Theme.control-hover : Theme.panel);
     border-width: 1px;
-    border-color: key-focus.has-focus ? #F7F4EC : (root.active ? #5A4033 : #20232A);
+    border-color: key-focus.has-focus ? Theme.text : (root.active ? Theme.active-border : Theme.border);
     animate background, border-color { duration: 120ms; }
     Rectangle {
         x: 12px;
@@ -285,14 +324,14 @@ component ChoiceRowView inherits Rectangle {
         height: 16px;
         border-radius: 8px;
         border-width: 1.5px;
-        border-color: root.active ? #FF8A5C : #4A4F5A;
+        border-color: root.active ? Theme.accent-fill : Theme.border-strong;
         if root.active : Rectangle {
             x: 3px;
             y: 3px;
             width: 7px;
             height: 7px;
             border-radius: 4px;
-            background: #FF8A5C;
+            background: Theme.accent-fill;
         }
     }
     VerticalLayout {
@@ -300,8 +339,8 @@ component ChoiceRowView inherits Rectangle {
         y: 7px;
         width: parent.width - 52px;
         spacing: 1px;
-        Text { text: root.label; color: #E9E6DF; font-size: 13px; overflow: elide; }
-        Text { text: root.detail; color: #9AA0AA; font-size: 11px; overflow: elide; }
+        Text { text: root.label; color: Theme.text; font-size: 13px; overflow: elide; }
+        Text { text: root.detail; color: Theme.text-3; font-size: 11px; overflow: elide; }
     }
     ta := TouchArea { clicked => { key-focus.focus(); root.clicked(); } }
     key-focus := FocusScope {
@@ -318,7 +357,7 @@ component ChoiceRowView inherits Rectangle {
 
 component ColorDot inherits Rectangle {
     in property <color> swatch;
-    in property <color> ring: #F7F4EC;
+    in property <color> ring: Theme.text;
     in property <bool> active: false;
     in property <string> label: "";
     callback clicked();
@@ -331,7 +370,7 @@ component ColorDot inherits Rectangle {
     border-radius: 20px;
     background: root.swatch;
     border-width: root.active || key-focus.has-focus ? 3px : 1px;
-    border-color: key-focus.has-focus ? #FF8A5C : (root.active ? root.ring : #30353F);
+    border-color: key-focus.has-focus ? Theme.accent-fill : (root.active ? root.ring : Theme.border-strong);
     ta := TouchArea { clicked => { key-focus.focus(); root.clicked(); } }
     key-focus := FocusScope {
         x: 0px;
@@ -358,9 +397,9 @@ component ModeKey inherits Rectangle {
     horizontal-stretch: 1.0;
     height: 102px;
     border-radius: 18px;
-    background: ta.pressed ? #202329 : (ta.has-hover ? #181B20 : (root.active ? #1A1C21 : #111318));
+    background: ta.pressed ? Theme.control-pressed : (ta.has-hover ? Theme.control-hover : (root.active ? Theme.panel-2 : Theme.inset));
     border-width: 1px;
-    border-color: key-focus.has-focus ? #F7F4EC : (root.active ? #8A4E36 : #1F2228);
+    border-color: key-focus.has-focus ? Theme.text : (root.active ? Theme.active-border-strong : Theme.border);
     animate background, border-color { duration: 140ms; }
     VerticalLayout {
         x: 18px;
@@ -380,8 +419,8 @@ component ModeKey inherits Rectangle {
                     height: 18px;
                     border-radius: 4px;
                     border-width: 1.5px;
-                    border-color: root.active ? #FF8A5C : #AEB3BC;
-                    Rectangle { x: 8px; y: 19px; width: 10px; height: 3px; border-radius: 2px; background: root.active ? #FF8A5C : #AEB3BC; }
+                    border-color: root.active ? Theme.accent-fill : Theme.text-3;
+                    Rectangle { x: 8px; y: 19px; width: 10px; height: 3px; border-radius: 2px; background: root.active ? Theme.accent-fill : Theme.text-3; }
                 }
                 if (root.kind == 1) : Rectangle {
                     HorizontalLayout {
@@ -390,11 +429,11 @@ component ModeKey inherits Rectangle {
                         width: 26px;
                         height: 24px;
                         spacing: 2px;
-                        Rectangle { width: 3px; height: 8px; y: 16px; border-radius: 2px; background: root.active ? #FF8A5C : #AEB3BC; }
-                        Rectangle { width: 3px; height: 15px; y: 9px; border-radius: 2px; background: root.active ? #FF8A5C : #AEB3BC; }
-                        Rectangle { width: 3px; height: 24px; y: 0px; border-radius: 2px; background: root.active ? #FF8A5C : #AEB3BC; }
-                        Rectangle { width: 3px; height: 12px; y: 12px; border-radius: 2px; background: root.active ? #FF8A5C : #AEB3BC; }
-                        Rectangle { width: 3px; height: 19px; y: 5px; border-radius: 2px; background: root.active ? #FF8A5C : #AEB3BC; }
+                        Rectangle { width: 3px; height: 8px; y: 16px; border-radius: 2px; background: root.active ? Theme.accent-fill : Theme.text-3; }
+                        Rectangle { width: 3px; height: 15px; y: 9px; border-radius: 2px; background: root.active ? Theme.accent-fill : Theme.text-3; }
+                        Rectangle { width: 3px; height: 24px; y: 0px; border-radius: 2px; background: root.active ? Theme.accent-fill : Theme.text-3; }
+                        Rectangle { width: 3px; height: 12px; y: 12px; border-radius: 2px; background: root.active ? Theme.accent-fill : Theme.text-3; }
+                        Rectangle { width: 3px; height: 19px; y: 5px; border-radius: 2px; background: root.active ? Theme.accent-fill : Theme.text-3; }
                     }
                 }
                 if (root.kind == 2) : Rectangle {
@@ -404,8 +443,8 @@ component ModeKey inherits Rectangle {
                     height: 22px;
                     border-radius: 11px;
                     border-width: 1.5px;
-                    border-color: root.active ? #FF8A5C : #AEB3BC;
-                    Rectangle { x: 7px; y: 7px; width: 8px; height: 8px; border-radius: 4px; background: root.active ? #FF8A5C : #AEB3BC; }
+                    border-color: root.active ? Theme.accent-fill : Theme.text-3;
+                    Rectangle { x: 7px; y: 7px; width: 8px; height: 8px; border-radius: 4px; background: root.active ? Theme.accent-fill : Theme.text-3; }
                 }
                 if (root.kind == 3) : Rectangle {
                     x: 5px;
@@ -414,19 +453,19 @@ component ModeKey inherits Rectangle {
                     height: 18px;
                     border-radius: 9px;
                     border-width: 1.5px;
-                    border-color: root.active ? #FF8A5C : #8D929C;
-                    Rectangle { x: 7px; y: 11px; width: 14px; height: 1.5px; border-radius: 1px; background: root.active ? #FF8A5C : #8D929C; }
+                    border-color: root.active ? Theme.accent-fill : Theme.muted;
+                    Rectangle { x: 7px; y: 11px; width: 14px; height: 1.5px; border-radius: 1px; background: root.active ? Theme.accent-fill : Theme.muted; }
                 }
             }
             Text {
                 text: root.title;
-                color: root.active ? #F7F4EC : #C7CBD3;
+                color: root.active ? Theme.text : Theme.text-2;
                 font-size: 20px;
                 font-weight: 600;
                 vertical-alignment: center;
             }
         }
-        Text { text: root.hint; color: #858B95; font-size: 12px; wrap: word-wrap; }
+        Text { text: root.hint; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
     }
     if root.active : Rectangle {
         x: parent.width - 22px;
@@ -434,7 +473,7 @@ component ModeKey inherits Rectangle {
         width: 8px;
         height: 8px;
         border-radius: 4px;
-        background: #FF8A5C;
+        background: Theme.accent-fill;
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -461,8 +500,8 @@ component SectionTitle inherits Rectangle {
         height: parent.height;
         spacing: 2px;
         alignment: start;
-        Text { text: root.title; color: #EEEAE2; font-size: 15px; font-weight: 600; }
-        Text { text: root.caption; color: #8A909A; font-size: 11px; wrap: word-wrap; }
+        Text { text: root.title; color: Theme.text; font-size: 15px; font-weight: 600; }
+        Text { text: root.caption; color: Theme.muted; font-size: 11px; wrap: word-wrap; }
     }
 }
 
@@ -475,15 +514,15 @@ component SettingRow inherits HorizontalLayout {
     VerticalLayout {
         horizontal-stretch: 1.0;
         spacing: 1px;
-        Text { text: root.label; color: #DDDAD3; font-size: 13px; }
-        Text { text: root.detail; color: #8A909A; font-size: 11px; wrap: word-wrap; }
+        Text { text: root.label; color: Theme.text-2; font-size: 13px; }
+        Text { text: root.detail; color: Theme.muted; font-size: 11px; wrap: word-wrap; }
     }
-    Text { text: root.value-text; color: #C9CDD5; font-size: 12px; vertical-alignment: center; }
+    Text { text: root.value-text; color: Theme.text-2; font-size: 12px; vertical-alignment: center; }
 }
 
 component LightStage inherits Rectangle {
     in property <[LedDot]> leds;
-    in property <color> seam-a: #FF8A5C;
+    in property <color> seam-a: Theme.accent-fill;
     in property <color> seam-b: #FFB46E;
     in property <color> seam-c: #7D5CFF;
     in property <string> eyebrow;
@@ -498,9 +537,9 @@ component LightStage inherits Rectangle {
     callback swatch-picked(string);
     height: 352px;
     border-radius: 26px;
-    background: @linear-gradient(180deg, #13161B 0%, #0F1115 58%, #0C0E11 100%);
+    background: @linear-gradient(180deg, Theme.panel 0%, Theme.inset 58%, Theme.bg-deep 100%);
     border-width: 1px;
-    border-color: #1E2127;
+    border-color: Theme.control-hover;
     clip: true;
 
     // Soft light spill behind the monitor, driven by the real LEDs.
@@ -518,7 +557,7 @@ component LightStage inherits Rectangle {
         x: 26px;
         y: 21px;
         text: root.eyebrow;
-        color: #8F95A0;
+        color: Theme.muted;
         font-size: 10px;
         font-weight: 700;
         letter-spacing: 1.8px;
@@ -529,7 +568,7 @@ component LightStage inherits Rectangle {
         width: 204px;
         horizontal-alignment: right;
         text: root.status;
-        color: root.live ? #D9D5CD : #8A909A;
+        color: root.live ? Theme.text-2 : Theme.muted;
         font-size: 12px;
     }
 
@@ -545,9 +584,9 @@ component LightStage inherits Rectangle {
             width: parent.width - 128px;
             height: parent.height - 92px;
             border-radius: 16px;
-            background: #0A0C0F;
+            background: Theme.bg;
             border-width: 1px;
-            border-color: #282C34;
+            border-color: Theme.control-pressed;
         }
         Rectangle {
             x: 70px;
@@ -555,9 +594,9 @@ component LightStage inherits Rectangle {
             width: parent.width - 140px;
             height: parent.height - 104px;
             border-radius: 11px;
-            background: @linear-gradient(135deg, #181C23 0%, #101318 54%, #0C0E12 100%);
+            background: @linear-gradient(135deg, Theme.panel 0%, Theme.inset 54%, Theme.bg-deep 100%);
             border-width: 1px;
-            border-color: #20242B;
+            border-color: Theme.border-soft;
         }
         // Tiny camera dot and chin detail.
         Rectangle {
@@ -566,7 +605,7 @@ component LightStage inherits Rectangle {
             width: 6px;
             height: 6px;
             border-radius: 3px;
-            background: #1C2027;
+            background: Theme.panel-2;
         }
         VerticalLayout {
             x: 64px;
@@ -578,7 +617,7 @@ component LightStage inherits Rectangle {
             spacing: 8px;
             Text {
                 text: root.headline;
-                color: (root.live || root.hero-bright) ? #F7F4EC : #8B909A;
+                color: (root.live || root.hero-bright) ? Theme.text : Theme.muted;
                 font-size: 30px;
                 font-weight: 600;
                 horizontal-alignment: center;
@@ -586,7 +625,7 @@ component LightStage inherits Rectangle {
             }
             Text {
                 text: root.subline;
-                color: #8B919C;
+                color: Theme.muted;
                 font-size: 13px;
                 horizontal-alignment: center;
                 wrap: word-wrap;
@@ -639,9 +678,9 @@ component LightStage inherits Rectangle {
             width: 14px;
             height: 14px;
             border-radius: 7px;
-            background: root.live ? led.fill : #2E333C;
+            background: root.live ? led.fill : Theme.track;
             border-width: 1px;
-            border-color: root.live ? #FFFFFF12 : #4A505C;
+            border-color: root.live ? #FFFFFF12 : Theme.led-off-border;
             opacity: root.live ? 1.0 : 0.95;
             animate background, opacity { duration: 150ms; }
         }
@@ -651,7 +690,7 @@ component LightStage inherits Rectangle {
         x: 26px;
         y: parent.height - 29px;
         text: root.count-label;
-        color: #8A909A;
+        color: Theme.muted;
         font-size: 10px;
         letter-spacing: 1.4px;
     }
@@ -671,7 +710,7 @@ export component MainWindow inherits Window {
     title: "FLighter";
     preferred-width: 1120px;
     preferred-height: 720px;
-    background: #0A0B0E;
+    background: Theme.bg-deep;
     default-font-family: "Segoe UI Variable Text";
 
     // connection + runtime
@@ -695,7 +734,7 @@ export component MainWindow inherits Window {
     in-out property <string> error-text: "";
     in-out property <string> notice-text: "";
     in-out property <string> static-color-hex: "#FFB46E";
-    in-out property <color> seam-a: #FF8A5C;
+    in-out property <color> seam-a: Theme.accent-fill;
     in-out property <color> seam-b: #FFB46E;
     in-out property <color> seam-c: #7D5CFF;
     in-out property <[LedDot]> leds;
@@ -723,6 +762,15 @@ export component MainWindow inherits Window {
     in-out property <[ChoiceRow]> displays;
     in-out property <[ChoiceRow]> audio-devices;
     in-out property <[ScheduleRow]> schedules;
+    in-out property <int> ui-theme: 0;
+    in-out property <bool> show-onboarding: false;
+    in-out property <bool> uninstall-available: false;
+    in-out property <bool> update-auto-check: true;
+    in-out property <string> update-status: "";
+    in-out property <string> update-action-label: "";
+    in-out property <bool> update-available: false;
+    in-out property <bool> update-can-install: false;
+    in-out property <bool> update-busy: false;
 
     callback mode-selected(int);
     callback brightness-changed(float);
@@ -749,6 +797,12 @@ export component MainWindow inherits Window {
     callback schedule-remove(int);
     callback schedule-toggle(int, bool);
     callback schedule-shift(int, int);
+    callback set-ui-theme(int);
+    callback onboarding-finish();
+    callback uninstall-requested();
+    callback check-update();
+    callback install-update();
+    callback set-auto-update(bool);
 
     // Ambient spill from the real strip; the only strong colour lives in the stage.
     Rectangle {
@@ -789,8 +843,8 @@ export component MainWindow inherits Window {
             background: @linear-gradient(135deg, #FF8A4C 0%, #FF4D2E 46%, #6D5BFF 100%);
             Rectangle { x: 10px; y: 8px; width: 10px; height: 14px; border-radius: 3px; background: #FFF6EA; opacity: 0.92; }
         }
-        Text { x: 42px; y: 1px; text: "FLighter"; color: #F7F4EC; font-size: 21px; font-weight: 700; }
-        Text { x: 132px; y: 10px; text: "AMBIENT DESK LIGHT"; color: #8A8795; font-size: 10px; font-weight: 600; letter-spacing: 1.7px; }
+        Text { x: 42px; y: 1px; text: "FLighter"; color: Theme.text; font-size: 21px; font-weight: 700; }
+        Text { x: 132px; y: 10px; text: "AMBIENT DESK LIGHT"; color: Theme.muted; font-size: 10px; font-weight: 600; letter-spacing: 1.7px; }
 
         // Status capsule.
         Rectangle {
@@ -799,11 +853,11 @@ export component MainWindow inherits Window {
             width: 182px;
             height: 32px;
             border-radius: 16px;
-            background: #111318;
+            background: Theme.inset;
             border-width: 1px;
-            border-color: #21242B;
-            Rectangle { x: 12px; y: 12px; width: 7px; height: 7px; border-radius: 4px; background: root.connected ? #7BE4A6 : #FF8A5C; }
-            Text { x: 26px; y: 0px; width: 150px; height: 32px; text: root.connection-text; color: #B8BDC6; font-size: 12px; vertical-alignment: center; overflow: elide; }
+            border-color: Theme.border-soft;
+            Rectangle { x: 12px; y: 12px; width: 7px; height: 7px; border-radius: 4px; background: root.connected ? Theme.good : Theme.accent-fill; }
+            Text { x: 26px; y: 0px; width: 150px; height: 32px; text: root.connection-text; color: Theme.text-2; font-size: 12px; vertical-alignment: center; overflow: elide; }
         }
         // Settings button.
         Rectangle {
@@ -815,11 +869,11 @@ export component MainWindow inherits Window {
             width: 96px;
             height: 40px;
             border-radius: 20px;
-            background: settings-touch.pressed ? #282C34 : (settings-touch.has-hover ? #1E2127 : #15171C);
+            background: settings-touch.pressed ? Theme.control-pressed : (settings-touch.has-hover ? Theme.control-hover : Theme.control);
             border-width: 1px;
-            border-color: settings-focus.has-focus ? #F7F4EC : #252931;
+            border-color: settings-focus.has-focus ? Theme.text : Theme.border;
             animate background { duration: 120ms; }
-            Text { text: root.show-settings ? @tr("收起") : @tr("设置"); color: #ECE8E0; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
+            Text { text: root.show-settings ? @tr("收起") : @tr("设置"); color: Theme.text; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
             settings-touch := TouchArea { mouse-cursor: pointer; clicked => { settings-focus.focus(); root.show-settings = !root.show-settings; } }
             settings-focus := FocusScope {
                 x: 0px;
@@ -899,9 +953,9 @@ export component MainWindow inherits Window {
         Rectangle {
             height: 104px;
             border-radius: 20px;
-            background: #101216;
+            background: Theme.inset;
             border-width: 1px;
-            border-color: #1E2127;
+            border-color: Theme.control-hover;
             VerticalLayout {
                 x: 22px;
                 y: 15px;
@@ -910,10 +964,10 @@ export component MainWindow inherits Window {
                 HorizontalLayout {
                     height: 24px;
                     spacing: 12px;
-                    Text { text: @tr("亮度"); color: #ECE8E0; font-size: 15px; font-weight: 600; vertical-alignment: center; }
-                    Text { text: "BRIGHTNESS"; color: #8A8795; font-size: 10px; font-weight: 600; letter-spacing: 1.5px; vertical-alignment: center; }
+                    Text { text: @tr("亮度"); color: Theme.text; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+                    Text { text: "BRIGHTNESS"; color: Theme.muted; font-size: 10px; font-weight: 600; letter-spacing: 1.5px; vertical-alignment: center; }
                     Rectangle { horizontal-stretch: 1.0; }
-                    Text { text: root.device-text; color: #8A909A; font-size: 11px; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
+                    Text { text: root.device-text; color: Theme.muted; font-size: 11px; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
                 }
                 HorizontalLayout {
                     height: 32px;
@@ -923,14 +977,14 @@ export component MainWindow inherits Window {
                         min: 0.0;
                         max: 100.0;
                         value: root.brightness;
-                        fill: root.live ? root.seam-b : #7A808B;
+                        fill: root.live ? root.seam-b : Theme.muted;
                         horizontal-stretch: 1.0;
                         changed(v) => { root.brightness = v; root.brightness-changed(v); }
                     }
                     Text {
                         text: Math.round(root.brightness) + "%";
                         width: 96px;
-                        color: #F7F4EC;
+                        color: Theme.text;
                         font-size: 26px;
                         font-weight: 600;
                         horizontal-alignment: right;
@@ -958,9 +1012,9 @@ export component MainWindow inherits Window {
         y: 0px;
         width: 424px;
         height: root.height;
-        background: #0E1014;
+        background: Theme.bg-deep;
         border-width: 1px;
-        border-color: #23262D;
+        border-color: Theme.border;
         clip: true;
         animate x { duration: 180ms; easing: ease-out; }
 
@@ -973,7 +1027,7 @@ export component MainWindow inherits Window {
             HorizontalLayout {
                 height: 34px;
                 spacing: 8px;
-                Text { text: @tr("设置"); color: #F7F4EC; font-size: 22px; font-weight: 600; vertical-alignment: center; }
+                Text { text: @tr("设置"); color: Theme.text; font-size: 22px; font-weight: 600; vertical-alignment: center; }
                 Rectangle { horizontal-stretch: 1.0; }
                 Rectangle {
                     accessible-role: button;
@@ -982,10 +1036,10 @@ export component MainWindow inherits Window {
                     width: 76px;
                     height: 40px;
                     border-radius: 20px;
-                    background: close-touch.pressed ? #282C34 : #171A1F;
+                    background: close-touch.pressed ? Theme.control-pressed : Theme.control;
                     border-width: 1px;
-                    border-color: close-focus.has-focus ? #F7F4EC : #262A32;
-                    Text { text: @tr("完成"); color: #D5D1C9; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
+                    border-color: close-focus.has-focus ? Theme.text : Theme.border;
+                    Text { text: @tr("完成"); color: Theme.text-2; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
                     close-touch := TouchArea { mouse-cursor: pointer; clicked => { root.show-settings = false; } }
                     close-focus := FocusScope {
                         x: 0px;
@@ -1017,18 +1071,18 @@ export component MainWindow inherits Window {
             if root.notice-text != "" : Rectangle {
                 height: 42px;
                 border-radius: 10px;
-                background: #1B160F;
+                background: Theme.warn-bg;
                 border-width: 1px;
-                border-color: #4A3725;
-                Text { x: 12px; y: 0px; width: parent.width - 24px; height: 42px; text: root.notice-text; color: #F0C79E; font-size: 11px; vertical-alignment: center; wrap: word-wrap; overflow: elide; }
+                border-color: Theme.warn-border;
+                Text { x: 12px; y: 0px; width: parent.width - 24px; height: 42px; text: root.notice-text; color: Theme.warn-text; font-size: 11px; vertical-alignment: center; wrap: word-wrap; overflow: elide; }
             }
             if root.error-text != "" : Rectangle {
                 height: 42px;
                 border-radius: 10px;
-                background: #1C1212;
+                background: Theme.error-bg;
                 border-width: 1px;
-                border-color: #4E2A2A;
-                Text { x: 12px; y: 0px; width: parent.width - 24px; height: 42px; text: root.error-text; color: #F3B2A8; font-size: 11px; vertical-alignment: center; wrap: word-wrap; overflow: elide; }
+                border-color: Theme.error-border;
+                Text { x: 12px; y: 0px; width: parent.width - 24px; height: 42px; text: root.error-text; color: Theme.error-text; font-size: 11px; vertical-alignment: center; wrap: word-wrap; overflow: elide; }
             }
 
             ScrollView {
@@ -1104,7 +1158,7 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             height: 44px;
                             spacing: 12px;
-                            Text { text: @tr("左右镜像"); color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
+                            Text { text: @tr("左右镜像"); color: Theme.text-2; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
                             Toggle {
                             label: @tr("左右镜像");
                             checked: root.mirrored; toggled(v) => { root.mirrored = v; root.set-mirrored(v); } }
@@ -1118,7 +1172,7 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             height: 44px;
                             spacing: 12px;
-                            Text { text: @tr("反向灯带"); color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
+                            Text { text: @tr("反向灯带"); color: Theme.text-2; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
                             Toggle {
                             label: @tr("反向灯带");
                             checked: root.reverse; toggled(v) => { root.reverse = v; root.set-reverse(v); } }
@@ -1173,12 +1227,12 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             height: 44px;
                             spacing: 12px;
-                            Text { text: @tr("功耗上限"); color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
+                            Text { text: @tr("功耗上限"); color: Theme.text-2; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
                             Toggle {
                             label: @tr("功耗上限");
                             checked: root.power-limit; toggled(v) => { root.power-limit = v; root.set-power-limit(v); } }
                         }
-                        Text { text: @tr("限制每颗 LED 的 R+G+B ≤ 255，降低功耗与发热。"); color: #8A909A; font-size: 11px; wrap: word-wrap; }
+                        Text { text: @tr("限制每颗 LED 的 R+G+B ≤ 255，降低功耗与发热。"); color: Theme.muted; font-size: 11px; wrap: word-wrap; }
                     }
                     if root.settings-tab == 4 : VerticalLayout {
                         spacing: 16px;
@@ -1188,7 +1242,7 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             height: 44px;
                             spacing: 12px;
-                            Text { text: @tr("登录时自动启动"); color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
+                            Text { text: @tr("登录时自动启动"); color: Theme.text-2; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
                             Toggle {
                             label: @tr("登录时自动启动");
                             checked: root.autostart; toggled(v) => { root.autostart = v; root.set-autostart(v); } }
@@ -1196,7 +1250,7 @@ export component MainWindow inherits Window {
                         HorizontalLayout {
                             height: 44px;
                             spacing: 12px;
-                            Text { text: @tr("锁屏时关闭灯光"); color: #DDDAD3; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
+                            Text { text: @tr("锁屏时关闭灯光"); color: Theme.text-2; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
                             Toggle {
                             label: @tr("锁屏时关闭灯光");
                             checked: root.off-when-locked; toggled(v) => { root.off-when-locked = v; root.set-off-when-locked(v); } }
@@ -1209,19 +1263,27 @@ export component MainWindow inherits Window {
                             ChoiceChip { label: "简体中文"; active: root.ui-language == 1; clicked => { root.set-ui-language(1); } }
                             ChoiceChip { label: "English"; active: root.ui-language == 2; clicked => { root.set-ui-language(2); } }
                         }
+                        SettingRow { label: @tr("外观主题"); detail: @tr("跟随系统，或手动选择浅色、深色主题。"); value-text: root.ui-theme == 2 ? @tr("深色") : (root.ui-theme == 1 ? @tr("浅色") : @tr("跟随系统")); }
+                        HorizontalLayout {
+                            height: 40px;
+                            spacing: 5px;
+                            ChoiceChip { label: @tr("跟随系统"); active: root.ui-theme == 0; clicked => { root.set-ui-theme(0); } }
+                            ChoiceChip { label: @tr("浅色"); active: root.ui-theme == 1; clicked => { root.set-ui-theme(1); } }
+                            ChoiceChip { label: @tr("深色"); active: root.ui-theme == 2; clicked => { root.set-ui-theme(2); } }
+                        }
                     }
                     if root.settings-tab == 5 : VerticalLayout {
                         spacing: 16px;
                         vertical-stretch: 0;
     // 6. Schedules
                         SectionTitle { title: @tr("日程"); caption: @tr("本地时间按周重复。睡眠或关机错过的边界只应用最近一次结果，不重放旧事件。"); }
-                        Text { text: root.schedule-text; color: #AEB3BC; font-size: 12px; wrap: word-wrap; }
+                        Text { text: root.schedule-text; color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
                         for row in root.schedules : Rectangle {
                             height: 52px;
                             border-radius: 12px;
-                            background: #121418;
+                            background: Theme.panel;
                             border-width: 1px;
-                            border-color: #20232A;
+                            border-color: Theme.border;
                             Toggle {
                                 x: 12px;
                                 y: 13px;
@@ -1233,8 +1295,8 @@ export component MainWindow inherits Window {
                                 y: 8px;
                                 width: parent.width - 196px;
                                 spacing: 1px;
-                                Text { text: row.title; color: #E9E6DF; font-size: 12px; overflow: elide; }
-                                Text { text: row.days-text + " · " + row.time-text + " · " + row.action-text; color: #8A909A; font-size: 11px; overflow: elide; }
+                                Text { text: row.title; color: Theme.text; font-size: 12px; overflow: elide; }
+                                Text { text: row.days-text + " · " + row.time-text + " · " + row.action-text; color: Theme.muted; font-size: 11px; overflow: elide; }
                             }
                             Rectangle {
                                 x: parent.width - 128px;
@@ -1242,10 +1304,10 @@ export component MainWindow inherits Window {
                                 width: 34px;
                                 height: 30px;
                                 border-radius: 9px;
-                                background: minus-touch.pressed ? #2B3039 : #1A1D23;
+                                background: minus-touch.pressed ? Theme.control-pressed : Theme.control;
                                 border-width: minus-focus.has-focus ? 1.5px : 0px;
-                                border-color: #FF8A5C;
-                                Text { text: "-15"; color: #D6D2CA; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
+                                border-color: Theme.accent-fill;
+                                Text { text: "-15"; color: Theme.text-2; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
                                 minus-touch := TouchArea { clicked => { minus-focus.focus(); root.schedule-shift(row.index, -15); } }
                                 minus-focus := FocusScope {
                                     x: 0px;
@@ -1264,10 +1326,10 @@ export component MainWindow inherits Window {
                                 width: 34px;
                                 height: 30px;
                                 border-radius: 9px;
-                                background: plus-touch.pressed ? #2B3039 : #1A1D23;
+                                background: plus-touch.pressed ? Theme.control-pressed : Theme.control;
                                 border-width: plus-focus.has-focus ? 1.5px : 0px;
-                                border-color: #FF8A5C;
-                                Text { text: "+15"; color: #D6D2CA; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
+                                border-color: Theme.accent-fill;
+                                Text { text: "+15"; color: Theme.text-2; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
                                 plus-touch := TouchArea { clicked => { plus-focus.focus(); root.schedule-shift(row.index, 15); } }
                                 plus-focus := FocusScope {
                                     x: 0px;
@@ -1286,10 +1348,10 @@ export component MainWindow inherits Window {
                                 width: 30px;
                                 height: 30px;
                                 border-radius: 9px;
-                                background: remove-touch.pressed ? #3A2424 : #1A1D23;
+                                background: remove-touch.pressed ? Theme.danger-pressed : Theme.control;
                                 border-width: remove-focus.has-focus ? 1.5px : 0px;
-                                border-color: #FF8A5C;
-                                Text { text: "×"; color: #C7A3A0; font-size: 16px; horizontal-alignment: center; vertical-alignment: center; }
+                                border-color: Theme.accent-fill;
+                                Text { text: "×"; color: Theme.danger-text; font-size: 16px; horizontal-alignment: center; vertical-alignment: center; }
                                 remove-touch := TouchArea { clicked => { remove-focus.focus(); root.schedule-remove(row.index); } }
                                 remove-focus := FocusScope {
                                     x: 0px;
@@ -1315,11 +1377,129 @@ export component MainWindow inherits Window {
                         vertical-stretch: 0;
     // 7. Diagnostics + about
                         SectionTitle { title: @tr("设备与诊断"); caption: @tr("实际输出状态来自后台引擎；界面只发送明确指令。"); }
-                        Text { text: root.device-text; color: #C9CDD5; font-size: 12px; wrap: word-wrap; }
-                        Text { text: root.runtime-text; color: #7F8590; font-size: 11px; wrap: word-wrap; }
-                        Text { text: "FLighter " + root.app-version + " · MIT License"; color: #8A909A; font-size: 11px; }
-                        Text { text: "Built with Slint. UI toolkit © Slint GmbH and contributors."; color: #8A8795; font-size: 10px; wrap: word-wrap; }
+                        Text { text: root.device-text; color: Theme.text-2; font-size: 12px; wrap: word-wrap; }
+                        Text { text: root.runtime-text; color: Theme.dim; font-size: 11px; wrap: word-wrap; }
+                        Text { text: "FLighter " + root.app-version + " · MIT License"; color: Theme.muted; font-size: 11px; }
+                        Text { text: "Built with Slint. UI toolkit © Slint GmbH and contributors."; color: Theme.muted; font-size: 10px; wrap: word-wrap; }
                         AboutSlint { height: 108px; }
+                        SectionTitle { title: @tr("软件更新"); caption: @tr("检查 GitHub Releases 获取新版本；安装包会先校验 SHA-256 再运行。"); }
+                        HorizontalLayout {
+                            height: 36px;
+                            spacing: 12px;
+                            Text { text: @tr("启动时自动检查更新"); color: Theme.text-2; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
+                            Toggle { label: @tr("启动时自动检查更新"); checked: root.update-auto-check; toggled(v) => { root.update-auto-check = v; root.set-auto-update(v); } }
+                        }
+                        HorizontalLayout {
+                            height: 40px;
+                            spacing: 8px;
+                            ChoiceChip { label: @tr("检查更新"); active: false; clicked => { root.check-update(); } }
+                            if root.update-can-install : ChoiceChip { label: root.update-action-label; active: true; clicked => { root.install-update(); } }
+                        }
+                        Text { text: root.update-status; color: Theme.text-3; font-size: 11px; wrap: word-wrap; visible: root.update-status != ""; }
+                        SectionTitle { title: @tr("卸载 FLighter"); caption: @tr("卸载会移除程序文件和快捷方式，但保留你的设置。"); }
+                        Text { text: root.uninstall-available ? @tr("点击「打开卸载程序」启动系统卸载程序；安装器会先关闭正在运行的 FLighter。卸载后如需彻底清除设置，请删除 %LOCALAPPDATA% 下的 FLighter 文件夹。") : @tr("当前是便携版：直接删除程序文件夹即可。设置保存在 %LOCALAPPDATA% 下的 FLighter 文件夹，可按需删除。"); color: Theme.text-3; font-size: 11px; wrap: word-wrap; }
+                        if root.uninstall-available : HorizontalLayout {
+                            height: 40px;
+                            spacing: 8px;
+                            ChoiceChip { label: @tr("打开卸载程序"); active: false; clicked => { root.uninstall-requested(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // First-run onboarding overlay (shown until completed).
+    if root.show-onboarding : Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        background: Theme.bg-deep;
+
+        Rectangle {
+            x: (parent.width - 760px) / 2;
+            y: (parent.height - 580px) / 2;
+            width: 760px;
+            height: 580px;
+            border-radius: 24px;
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.border;
+            clip: true;
+
+            VerticalLayout {
+                x: 36px;
+                y: 30px;
+                width: parent.width - 72px;
+                height: parent.height - 60px;
+                spacing: 11px;
+
+                HorizontalLayout {
+                    height: 40px;
+                    spacing: 12px;
+                    Rectangle {
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 12px;
+                        background: @linear-gradient(135deg, #FF8A4C 0%, #FF4D2E 46%, #6D5BFF 100%);
+                        Text { text: "F"; color: #FFF6EA; font-size: 20px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    Text { text: @tr("欢迎使用 FLighter"); color: Theme.text; font-size: 26px; font-weight: 700; vertical-alignment: center; }
+                }
+                Text { text: @tr("原生、轻量的桌面氛围灯。先完成下面几项，随即开始。"); color: Theme.text-3; font-size: 13px; wrap: word-wrap; }
+
+                Text { text: @tr("界面语言"); color: Theme.text-2; font-size: 13px; font-weight: 600; }
+                HorizontalLayout {
+                    height: 40px;
+                    spacing: 6px;
+                    ChoiceChip { label: @tr("跟随系统"); active: root.ui-language == 0; clicked => { root.set-ui-language(0); } }
+                    ChoiceChip { label: "简体中文"; active: root.ui-language == 1; clicked => { root.set-ui-language(1); } }
+                    ChoiceChip { label: "English"; active: root.ui-language == 2; clicked => { root.set-ui-language(2); } }
+                }
+                Text { text: @tr("外观主题"); color: Theme.text-2; font-size: 13px; font-weight: 600; }
+                HorizontalLayout {
+                    height: 40px;
+                    spacing: 6px;
+                    ChoiceChip { label: @tr("跟随系统"); active: root.ui-theme == 0; clicked => { root.set-ui-theme(0); } }
+                    ChoiceChip { label: @tr("浅色"); active: root.ui-theme == 1; clicked => { root.set-ui-theme(1); } }
+                    ChoiceChip { label: @tr("深色"); active: root.ui-theme == 2; clicked => { root.set-ui-theme(2); } }
+                }
+                Text { text: @tr("开始之前"); color: Theme.text-2; font-size: 13px; font-weight: 600; }
+                Text { text: @tr("请先退出 DX Light 等厂商灯控应用——同一时间只允许一个程序控制灯带。"); color: Theme.warn-text; font-size: 12px; wrap: word-wrap; }
+                HorizontalLayout {
+                    height: 36px;
+                    spacing: 12px;
+                    Text { text: @tr("登录时自动启动"); color: Theme.text-2; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1.0; }
+                    Toggle { label: @tr("登录时自动启动"); checked: root.autostart; toggled(v) => { root.autostart = v; root.set-autostart(v); } }
+                }
+                Rectangle { vertical-stretch: 1.0; }
+                HorizontalLayout {
+                    height: 44px;
+                    spacing: 10px;
+                    Rectangle { horizontal-stretch: 1.0; }
+                    Rectangle {
+                        width: 190px;
+                        height: 44px;
+                        border-radius: 22px;
+                        background: Theme.accent-fill;
+                        accessible-role: button;
+                        accessible-label: @tr("完成并开始");
+                        accessible-action-default => { root.onboarding-finish(); }
+                        border-width: onboarding-focus.has-focus ? 2px : 0px;
+                        border-color: Theme.text;
+                        Text { text: @tr("完成并开始"); color: Theme.on-accent; font-size: 14px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                        onboarding-touch := TouchArea { mouse-cursor: pointer; clicked => { onboarding-focus.focus(); root.onboarding-finish(); } }
+                        onboarding-focus := FocusScope {
+                            x: 0px;
+                            y: 0px;
+                            width: 0px;
+                            height: 0px;
+                            key-pressed(event) => {
+                                if (event.text == Key.Space || event.text == Key.Return) { root.onboarding-finish(); return accept; }
+                                return reject;
+                            }
+                        }
                     }
                 }
             }
