@@ -27,7 +27,7 @@
 
 ## Verification at time of writing
 
-See [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md) for the live table. Verified so far includes: unit tests (109), fmt/clippy, mock acceptance (29 checks with UI), platform-event messages, 60 fps probe pacing, static/brightness/off on the target strip, screen sync (SC sections), WASAPI loopback audio, restart persistence, real clock schedules, autostart mechanism (HKCU Run), tray actions (including simulated TaskbarCreated re-add), UIA 35/35, keyboard-only walkthrough 16/16, real-device UI flow 17/17, real interactive lock/unlock 10/10, microphone capture on a second host, embedded-icon executables, silent installer install/upgrade/uninstall and a clean-checkout rebuild.
+See [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md) for the live table. Verified so far includes: unit tests (111 passing, 1 ignored desktop-capture smoke), fmt/clippy, mock acceptance (29 checks with UI), platform-event messages, 60 fps probe pacing, static/brightness/off on the target strip, screen sync (SC sections), WASAPI loopback audio (four modes × four palettes), restart persistence, real clock schedules, autostart mechanism (HKCU Run), tray actions (including simulated TaskbarCreated re-add and a real explorer.exe restart), UIA 35/35 and keyboard-only walkthrough 16/16 (re-verified with the current release build), real Windows Narrator speech (owner-confirmed), real-device UI+lighting flow 24/24 (bilingual runtime switch, dynamic About version), real interactive lock/unlock 10/10, real S3 sleep/resume, real USB unplug/replug reconnect 9/9, audio device-loss recovery 9/9, same-content 30 s CPU/memory comparison with the vendor app (12.3% vs 56.6% of one core; 45.5 MB vs 465 MB) and a 60 fps webcam optical-latency comparison (FLighter same-frame, ≤16.7 ms; vendor onset median 83.3 ms), microphone capture on a second host, embedded-icon executables, silent installer install/upgrade/uninstall and a clean-checkout rebuild. The 8 h hardware soak (run 4) is in progress.
 
 ## Known limitations (1.0.0)
 
@@ -37,7 +37,10 @@ See [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md) for the live table. Verified 
 - **Device scope:** hardware verification targets model 000603, firmware 1.9.4, 63 LEDs. Other models, firmwares, BLE/2.4G dongles, Linux and macOS are out of scope.
 - **0xF1 status frame:** FLighter does not depend on it; trigger and cadence remain unverified.
 - **Installer signing:** the installer is unsigned; a SmartScreen prompt on downloaded copies is expected. Verify `SHA256SUMS.txt`.
-- **Still being verified before release:** 8-hour hardware soak, real reconnect/hot-plug, real sleep/resume, next-logon autostart, latency and same-content CPU comparison with the vendor application and an open-source implementation, and real screen-reader speech.
+- **Next-logon autostart and fresh-logon tray timer:** the HKCU Run entry, daemon sync and tray retry logic are verified, and a real explorer restart re-adds the tray icon; actually logging on again after a reboot/logoff (which would interrupt the test session) was deferred by the owner on 2026-12-31, so the real next-logon start and the logon race retry timer remain unverified.
+- **Open-source reference comparison:** not performed; the performance comparison covers FLighter against the vendor Electron application under identical content. No open-source lighting controller with comparable scope was benchmarked.
+- **Live 60 fps screen sync:** 60.0 fps pacing is verified through the bounded probe stream, and the owner saw no visual artefacts in a 12 s `target_fps=60` live screen-sync test; the live daemon delivered ~24 fps average under fast moving content on the test host.
+- **8-hour hardware soak:** results of run 4 (started 2026-12-31 18:39) are inserted into [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md) when the run completes.
 
 ## How to roll back to the vendor application
 
