@@ -1397,7 +1397,7 @@ export component MainWindow inherits Window {
                         }
                         Text { text: root.update-status; color: Theme.text-3; font-size: 11px; wrap: word-wrap; visible: root.update-status != ""; }
                         SectionTitle { title: @tr("卸载 FLighter"); caption: @tr("卸载会移除程序文件和快捷方式，但保留你的设置。"); }
-                        Text { text: root.uninstall-available ? @tr("点击「打开卸载程序」启动系统卸载程序；安装器会先关闭正在运行的 FLighter。卸载后如需彻底清除设置，请删除 %LOCALAPPDATA% 下的 FLighter 文件夹。") : @tr("当前是便携版：直接删除程序文件夹即可。设置保存在 %LOCALAPPDATA% 下的 FLighter 文件夹，可按需删除。"); color: Theme.text-3; font-size: 11px; wrap: word-wrap; }
+                        Text { text: root.uninstall-available ? @tr("点击「打开卸载程序」启动系统卸载程序；如 FLighter 正在运行，请先关闭窗口并从托盘退出。卸载后如需彻底清除设置，请删除 %LOCALAPPDATA% 下的 FLighter 文件夹。") : @tr("当前是便携版：直接删除程序文件夹即可。设置保存在 %LOCALAPPDATA% 下的 FLighter 文件夹，可按需删除。"); color: Theme.text-3; font-size: 11px; wrap: word-wrap; }
                         if root.uninstall-available : HorizontalLayout {
                             height: 40px;
                             spacing: 8px;

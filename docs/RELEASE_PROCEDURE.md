@@ -64,6 +64,10 @@ gh release create v1.0.0 `
 - Record any waived limitation explicitly; keep it in the release notes.
 - Announce the rollback path: exit FLighter → optional `flighterctl autostart off` and uninstall/delete the portable folder (config kept under `%LOCALAPPDATA%\FLighter`) → start DX Light; never run both lighting writers at once.
 
+## 6a. Post-release update check
+
+- Start a mock daemon + the released `flighter-ui.exe` (or use the installed copy) and open Settings → Diagnostics → 软件更新: with v1.0.0 as the latest GitHub release the status must read `已是最新版本（v1.0.0）` (English: `You're up to date (v1.0.0)`). This proves the live GitHub API path and asset selection against the published release; a version-to-version upgrade is first exercised by the next release (the download + SHA-256 + tamper path is covered by the loopback test and unit tests).
+
 ## 7. If a release is wrong
 
 1. Delete (or replace) the GitHub Release and tag `v1.0.0` (owner decision).

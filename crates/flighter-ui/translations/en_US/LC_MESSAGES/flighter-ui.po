@@ -295,8 +295,8 @@ msgstr "Light"
 msgid "深色"
 msgstr "Dark"
 
-msgid "点击「打开卸载程序」启动系统卸载程序；安装器会先关闭正在运行的 FLighter。卸载后如需彻底清除设置，请删除 %LOCALAPPDATA% 下的 FLighter 文件夹。"
-msgstr "Click 'Open uninstaller' to start the system uninstaller; it closes any running FLighter first. To remove settings completely afterwards, delete the FLighter folder under %LOCALAPPDATA%."
+msgid "点击「打开卸载程序」启动系统卸载程序；如 FLighter 正在运行，请先关闭窗口并从托盘退出。卸载后如需彻底清除设置，请删除 %LOCALAPPDATA% 下的 FLighter 文件夹。"
+msgstr "Click 'Open uninstaller' to start the system uninstaller; if FLighter is running, close its window and quit from the tray first. To remove settings completely afterwards, delete the FLighter folder under %LOCALAPPDATA%."
 
 msgid "请先退出 DX Light 等厂商灯控应用——同一时间只允许一个程序控制灯带。"
 msgstr "Quit DX Light or any other vendor lighting app first — only one program may control the strip at a time."
