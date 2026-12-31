@@ -11,6 +11,11 @@ markup.
 ![Off](screenshots/off.png)
 ![Settings](screenshots/settings.png)
 
+English interface with the current bilingual build (mock device, window-only crops):
+
+![English UI](screenshots/en-main.png)
+![English settings — Behaviour](screenshots/en-settings-behaviour.png)
+
 ## What the reference review changed
 
 Reviewed before the first Slint line was written:
