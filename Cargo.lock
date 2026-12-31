@@ -1207,7 +1207,7 @@ dependencies = [
 
 [[package]]
 name = "flighter-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1215,7 +1215,7 @@ dependencies = [
 
 [[package]]
 name = "flighter-daemon"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "crossbeam-channel",
  "flighter-core",
@@ -1226,14 +1226,14 @@ dependencies = [
 
 [[package]]
 name = "flighter-device"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "flighter-core",
 ]
 
 [[package]]
 name = "flighter-ui"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "flighter-core",
  "flighter-win",
@@ -1243,7 +1243,7 @@ dependencies = [
 
 [[package]]
 name = "flighter-win"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "flighter-core",
  "flighter-device",
@@ -1257,7 +1257,7 @@ dependencies = [
 
 [[package]]
 name = "flighterctl"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "flighter-core",
  "flighter-device",

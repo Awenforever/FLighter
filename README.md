@@ -8,7 +8,7 @@ FLighter 是一个面向 Windows 10/11 的原生 Rust 氛围灯控制器，用�
 
 ## 当前状态
 
-仓库处于 **v0.1.0-dev**：
+当前版本 **v1.0.0**（8 小时浸泡 run4 进行中；通过后出包并创建 tag/Release）：
 
 - **已实现并通过本地测试**：核心协议/配置/颜色与音频数学、Mock 设备、Windows 引擎（DXGI Desktop Duplication + D3D11 计算着色器按 LED 分区采样、静态桌面 GDI 首帧与自适应回退、WASAPI 系统回环/麦克风 + 1024 点 FFT、原生 SetupAPI HID 传输、命名管道 IPC、单实例、HKCU Run 自启、锁屏/挂起/显示变化事件、托盘图标）、后台 daemon、`flighterctl` 与 Slint 原生界面。 新补全的桌面体验：首次运行引导覆盖层、深浅主题（默认跟随系统 `AppsUseLightTheme`，也可手动选择）、设置→诊断的软件更新（启动时自动检查/手动检查、一键下载校验并安装）、卸载引导（已安装版本可打开系统卸载程序，便携版有说明）、UI 启动时自动拉起同目录的后台 daemon。
 - **已做 Mock 端到端验收**：模式切换（静态/同屏/拾音/关闭）、亮度/颜色/配置更新、debounce 落盘与重启恢复、UI 回调驱动真实快照（`flighter-ui --selftest`）、4K 显示器上的界面实窗截图（见 [docs/UI.md](docs/UI.md)）、Windows UI Automation 进程外驱动（35 项：角色/名称、Invoke/RangeValue/Toggle、界面与 daemon 同步，debug/release 均通过）；纯键盘走查（Tab 焦点顺序、Space/Enter 激活、Home/End/方向键调亮度）16/16 与 UIA 35/35 回归在独立纯 UI 主机通过（mock 设备）。 麦克风输入源在一台带英特尔智音麦克风阵列的独立主机上（mock 设备）通过 WASAPI 采集初始化并随 1 kHz 播放音调响应（`audio_no_signal` 翻转，`live_leds` 点亮数 0–34 变化）。当前 main 构建（a53a219）在 invictus 用 release 二进制复测 UIA 35/35、键盘走查 16/16；真实 Windows Narrator 朗读 FLighter 的 Open settings、四个模式卡片与 Brightness 滑杆，由 owner 听辨确认（mock 设备）。
