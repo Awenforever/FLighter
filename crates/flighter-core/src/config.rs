@@ -48,6 +48,17 @@ pub enum UiLanguage {
     EnUs,
 }
 
+/// UI colour theme preference. `System` follows the Windows app theme
+/// (`AppsUseLightTheme`); `Light` and `Dark` are explicit overrides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum UiTheme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
 /// Screen-capture behaviour.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -156,13 +167,34 @@ impl Default for BehaviorConfig {
 #[serde(default)]
 pub struct UiConfig {
     pub language: UiLanguage,
+    pub theme: UiTheme,
+    /// Whether the first-run welcome/onboarding overlay has been completed.
+    /// Old configs that predate onboarding are treated as already done.
+    pub onboarding_done: bool,
 }
 
 impl Default for UiConfig {
     fn default() -> Self {
         Self {
             language: UiLanguage::System,
+            theme: UiTheme::System,
+            onboarding_done: false,
         }
+    }
+}
+
+/// Update-check preferences.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateConfig {
+    /// Check GitHub Releases once in the background after startup. The only
+    /// network access FLighter makes; disable for a fully offline install.
+    pub auto_check: bool,
+}
+
+impl Default for UpdateConfig {
+    fn default() -> Self {
+        Self { auto_check: true }
     }
 }
 
@@ -182,6 +214,7 @@ pub struct Config {
     pub schedules: Vec<ScheduleRule>,
     pub behavior: BehaviorConfig,
     pub ui: UiConfig,
+    pub update: UpdateConfig,
 }
 
 impl Default for Config {
@@ -199,6 +232,7 @@ impl Default for Config {
             schedules: Vec::new(),
             behavior: BehaviorConfig::default(),
             ui: UiConfig::default(),
+            update: UpdateConfig::default(),
         }
     }
 }
@@ -233,7 +267,16 @@ impl Config {
         if version > u64::from(CURRENT_SCHEMA_VERSION) {
             return Err(ConfigLoadError::FutureSchema(version));
         }
+        // Configs written before onboarding existed lack this key; treat them
+        // as already onboarded rather than showing the first-run overlay.
+        let legacy_onboarding = value
+            .get("ui")
+            .and_then(|ui| ui.get("onboarding_done"))
+            .is_none();
         let mut config: Self = serde_json::from_value(value)?;
+        if legacy_onboarding {
+            config.ui.onboarding_done = true;
+        }
         config.normalize();
         Ok(config)
     }
@@ -295,6 +338,9 @@ mod tests {
         assert!(config.color.power_limit);
         assert!(config.behavior.off_when_locked);
         assert!(!config.behavior.autostart);
+        assert_eq!(config.ui.theme, UiTheme::System);
+        assert!(!config.ui.onboarding_done);
+        assert!(config.update.auto_check);
         let json = config.to_json_pretty().unwrap();
         let parsed = Config::from_json(&json).unwrap();
         assert_eq!(parsed, config);
@@ -328,6 +374,34 @@ mod tests {
         assert_eq!(config.capture.sync_encoding, SyncEncoding::Sections);
         assert_eq!(config.capture.max_sections, 32);
         assert!(config.color.power_limit);
+        // Configs written before onboarding/theme existed are treated as
+        // already onboarded and keep the default system theme / auto-update.
+        assert!(config.ui.onboarding_done);
+        assert_eq!(config.ui.theme, UiTheme::System);
+        assert!(config.update.auto_check);
+    }
+
+    #[test]
+    fn theme_language_and_update_settings_roundtrip() {
+        let mut config = Config::default();
+        config.ui.theme = UiTheme::Light;
+        config.ui.language = UiLanguage::EnUs;
+        config.ui.onboarding_done = true;
+        config.update.auto_check = false;
+        let json = config.to_json_pretty().unwrap();
+        let parsed = Config::from_json(&json).unwrap();
+        assert_eq!(parsed.ui.theme, UiTheme::Light);
+        assert_eq!(parsed.ui.language, UiLanguage::EnUs);
+        assert!(parsed.ui.onboarding_done);
+        assert!(!parsed.update.auto_check);
+    }
+
+    #[test]
+    fn legacy_ui_section_without_theme_still_loads() {
+        let config = Config::from_json(r##"{"ui": {"language": "zh_cn"}}"##).unwrap();
+        assert_eq!(config.ui.language, UiLanguage::ZhCn);
+        assert_eq!(config.ui.theme, UiTheme::System);
+        assert!(config.ui.onboarding_done);
     }
 
     #[test]

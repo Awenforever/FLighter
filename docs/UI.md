@@ -16,6 +16,14 @@ English interface with the current bilingual build (mock device, window-only cro
 ![English UI](screenshots/en-main.png)
 ![English settings — Behaviour](screenshots/en-settings-behaviour.png)
 
+## Theme, onboarding and update/uninstall surfaces (2026-12-31)
+
+- **Theme:** every structural colour comes from the Slint `export global Theme` palette (dark = original warm graphite, light = warm paper). `ui.theme` is 跟随系统 / 浅色 / 深色; 跟随系统 resolves `AppsUseLightTheme` from `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` (cached about one second). The selector lives in Settings → Behaviour → 外观主题 and in the onboarding overlay.
+- **First-run onboarding:** rendered as a full-window overlay while `ui.onboarding_done=false` (fresh configs; configs predating the field are treated as done). It lets the user pick the interface language and theme, reminds them to quit DX Light first, offers the optional 登录时自动启动 toggle and finishes with 完成并开始. All controls keep accessible roles/labels and keyboard focus.
+- **Software update:** Settings → Diagnostics has a 软件更新 section with 检查更新, an optional 下载并安装 vX button (shown only when a newer GitHub release exists) and 启动时自动检查更新 toggle. Network work runs on a worker thread; the UI poll publishes status text in the active language. Downloaded installers are verified against the release's SHA256SUMS.txt before they are written/launched.
+- **Uninstall guidance:** the Diagnostics tab shows an 卸载 FLighter section. Installed copies (sibling `unins000.exe`) get an 打开卸载程序 button that launches the system uninstaller; portable copies get instructions to delete the program folder. Settings under `%LOCALAPPDATA%\FLighter` are intentionally preserved.
+- **Direct launch:** if the single-instance pipe is not available at UI start, the UI starts the sibling `flighter-daemon.exe --background` (hidden) and shows the normal offline state until the first poll succeeds.
+
 ## What the reference review changed
 
 Reviewed before the first Slint line was written:

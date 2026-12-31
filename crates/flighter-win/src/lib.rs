@@ -11,7 +11,9 @@ pub mod hid;
 pub mod ipc;
 pub mod platform;
 pub mod storage;
+pub mod theme;
 pub mod time;
+pub mod update;
 
 /// True when the Windows user UI language is English (primary language ID 9).
 pub fn system_language_is_english() -> bool {

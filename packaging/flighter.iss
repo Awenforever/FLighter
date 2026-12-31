@@ -33,6 +33,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
+RestartApplications=no
 LicenseFile={#StageDir}\LICENSE
 
 [Languages]
@@ -40,6 +41,11 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
+
+[Registry]
+; Remove FLighter's own HKCU Run value on uninstall; never creates it on install
+; (autostart is an explicit in-app toggle). The vendor Run value is untouched.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "FLighter"; Flags: uninsdeletevalue
 
 [Files]
 Source: "{#StageDir}\flighter-daemon.exe"; DestDir: "{app}"; Flags: ignoreversion

@@ -1,15 +1,21 @@
 //! Projection from IPC StateSnapshot to the Slint UI properties and callbacks.
 
+use std::cell::Cell;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
 use flighter_core::color::Rgb;
-use flighter_core::config::{Config, UiLanguage};
+use flighter_core::config::{Config, UiLanguage, UiTheme};
 use flighter_core::ipc::{Request, Response, StateSnapshot};
 use flighter_core::model::{AudioMode, AudioSourceKind, Mode};
 use flighter_core::schedule::{ScheduleAction, ScheduleRule};
+use flighter_core::update::{UpdateRelease, is_newer};
 use flighter_win::time::local_weekly_instant;
+use flighter_win::update as win_update;
 use slint::{Color, ComponentHandle, ModelRc, VecModel, Weak};
 
 use crate::i18n;
-use crate::{ChoiceRow, LedDot, MainWindow, ScheduleRow, mode_from_i32};
+use crate::{ChoiceRow, LedDot, MainWindow, ScheduleRow, Theme, mode_from_i32};
 
 /// UI-side derived view of one daemon snapshot.
 #[derive(Debug, Clone)]
@@ -24,6 +30,216 @@ impl UiState {
             snapshot: snapshot.clone(),
             notice,
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Theme palette: dark keeps the original warm-graphite look, light is a warm
+// paper counterpart. Slint's Theme global holds the active colours.
+// ---------------------------------------------------------------------------
+
+struct ThemePalette {
+    bg: (u8, u8, u8),
+    bg_deep: (u8, u8, u8),
+    panel: (u8, u8, u8),
+    panel_2: (u8, u8, u8),
+    inset: (u8, u8, u8),
+    control: (u8, u8, u8),
+    control_hover: (u8, u8, u8),
+    control_pressed: (u8, u8, u8),
+    border: (u8, u8, u8),
+    border_soft: (u8, u8, u8),
+    border_strong: (u8, u8, u8),
+    text: (u8, u8, u8),
+    text_2: (u8, u8, u8),
+    text_3: (u8, u8, u8),
+    muted: (u8, u8, u8),
+    dim: (u8, u8, u8),
+    accent: (u8, u8, u8),
+    accent_fill: (u8, u8, u8),
+    track: (u8, u8, u8),
+    knob: (u8, u8, u8),
+    knob_border: (u8, u8, u8),
+    good: (u8, u8, u8),
+    warn_bg: (u8, u8, u8),
+    warn_border: (u8, u8, u8),
+    warn_text: (u8, u8, u8),
+    error_bg: (u8, u8, u8),
+    error_border: (u8, u8, u8),
+    error_text: (u8, u8, u8),
+    danger_pressed: (u8, u8, u8),
+    danger_text: (u8, u8, u8),
+    active_bg: (u8, u8, u8),
+    active_border: (u8, u8, u8),
+    active_border_strong: (u8, u8, u8),
+    active_text: (u8, u8, u8),
+    led_off_border: (u8, u8, u8),
+    on_accent: (u8, u8, u8),
+}
+
+const DARK_PALETTE: ThemePalette = ThemePalette {
+    bg: (10, 12, 15),
+    bg_deep: (10, 11, 14),
+    panel: (18, 20, 24),
+    panel_2: (28, 32, 39),
+    inset: (16, 18, 22),
+    control: (21, 23, 28),
+    control_hover: (30, 33, 39),
+    control_pressed: (40, 44, 52),
+    border: (38, 42, 50),
+    border_soft: (32, 36, 43),
+    border_strong: (48, 53, 63),
+    text: (247, 244, 236),
+    text_2: (221, 218, 211),
+    text_3: (174, 179, 188),
+    muted: (138, 144, 154),
+    dim: (127, 133, 144),
+    accent: (255, 138, 92),
+    accent_fill: (255, 138, 92),
+    track: (35, 39, 48),
+    knob: (245, 242, 234),
+    knob_border: (15, 17, 21),
+    good: (123, 228, 166),
+    warn_bg: (27, 22, 15),
+    warn_border: (74, 55, 37),
+    warn_text: (240, 199, 158),
+    error_bg: (28, 18, 18),
+    error_border: (78, 42, 42),
+    error_text: (243, 178, 168),
+    danger_pressed: (58, 36, 36),
+    danger_text: (199, 163, 160),
+    active_bg: (42, 31, 25),
+    active_border: (90, 64, 51),
+    active_border_strong: (138, 78, 54),
+    active_text: (255, 243, 232),
+    led_off_border: (74, 80, 92),
+    on_accent: (27, 19, 15),
+};
+
+const LIGHT_PALETTE: ThemePalette = ThemePalette {
+    bg: (244, 241, 234),
+    bg_deep: (236, 231, 221),
+    panel: (255, 255, 255),
+    panel_2: (247, 244, 238),
+    inset: (241, 236, 227),
+    control: (238, 234, 225),
+    control_hover: (229, 224, 214),
+    control_pressed: (220, 214, 202),
+    border: (221, 214, 201),
+    border_soft: (232, 226, 215),
+    border_strong: (199, 191, 176),
+    text: (30, 28, 25),
+    text_2: (69, 65, 58),
+    text_3: (94, 89, 79),
+    muted: (123, 116, 104),
+    dim: (140, 132, 118),
+    accent: (201, 74, 30),
+    accent_fill: (232, 84, 38),
+    track: (220, 213, 200),
+    knob: (255, 255, 255),
+    knob_border: (217, 210, 197),
+    good: (21, 128, 61),
+    warn_bg: (255, 245, 232),
+    warn_border: (242, 194, 122),
+    warn_text: (138, 75, 18),
+    error_bg: (253, 237, 237),
+    error_border: (243, 180, 180),
+    error_text: (158, 28, 28),
+    danger_pressed: (250, 212, 212),
+    danger_text: (180, 58, 58),
+    active_bg: (253, 236, 226),
+    active_border: (241, 196, 165),
+    active_border_strong: (224, 138, 82),
+    active_text: (58, 36, 21),
+    led_off_border: (190, 181, 166),
+    on_accent: (255, 255, 255),
+};
+
+thread_local! {
+    static APPLIED_LIGHT: Cell<Option<bool>> = const { Cell::new(None) };
+    static SYSTEM_THEME: Cell<Option<(Instant, bool)>> = const { Cell::new(None) };
+}
+
+fn system_prefers_light_cached() -> bool {
+    SYSTEM_THEME.with(|slot| {
+        if let Some((at, value)) = slot.get()
+            && at.elapsed() < Duration::from_secs(1)
+        {
+            return value;
+        }
+        let value = flighter_win::theme::system_prefers_light_theme();
+        slot.set(Some((Instant::now(), value)));
+        value
+    })
+}
+
+fn rgb(color: (u8, u8, u8)) -> Color {
+    Color::from_rgb_u8(color.0, color.1, color.2)
+}
+
+fn apply_palette(theme: &Theme, p: &ThemePalette) {
+    theme.set_bg(rgb(p.bg));
+    theme.set_bg_deep(rgb(p.bg_deep));
+    theme.set_panel(rgb(p.panel));
+    theme.set_panel_2(rgb(p.panel_2));
+    theme.set_inset(rgb(p.inset));
+    theme.set_control(rgb(p.control));
+    theme.set_control_hover(rgb(p.control_hover));
+    theme.set_control_pressed(rgb(p.control_pressed));
+    theme.set_border(rgb(p.border));
+    theme.set_border_soft(rgb(p.border_soft));
+    theme.set_border_strong(rgb(p.border_strong));
+    theme.set_text(rgb(p.text));
+    theme.set_text_2(rgb(p.text_2));
+    theme.set_text_3(rgb(p.text_3));
+    theme.set_muted(rgb(p.muted));
+    theme.set_dim(rgb(p.dim));
+    theme.set_accent(rgb(p.accent));
+    theme.set_accent_fill(rgb(p.accent_fill));
+    theme.set_track(rgb(p.track));
+    theme.set_knob(rgb(p.knob));
+    theme.set_knob_border(rgb(p.knob_border));
+    theme.set_good(rgb(p.good));
+    theme.set_warn_bg(rgb(p.warn_bg));
+    theme.set_warn_border(rgb(p.warn_border));
+    theme.set_warn_text(rgb(p.warn_text));
+    theme.set_error_bg(rgb(p.error_bg));
+    theme.set_error_border(rgb(p.error_border));
+    theme.set_error_text(rgb(p.error_text));
+    theme.set_danger_pressed(rgb(p.danger_pressed));
+    theme.set_danger_text(rgb(p.danger_text));
+    theme.set_active_bg(rgb(p.active_bg));
+    theme.set_active_border(rgb(p.active_border));
+    theme.set_active_border_strong(rgb(p.active_border_strong));
+    theme.set_active_text(rgb(p.active_text));
+    theme.set_led_off_border(rgb(p.led_off_border));
+    theme.set_on_accent(rgb(p.on_accent));
+}
+
+/// Resolve the configured theme preference against the Windows app theme and
+/// apply it to the Slint Theme global. Cheap when the result is unchanged.
+pub fn apply_theme_for(window: &MainWindow, selection: UiTheme) {
+    let light = match selection {
+        UiTheme::Light => true,
+        UiTheme::Dark => false,
+        UiTheme::System => system_prefers_light_cached(),
+    };
+    let changed = APPLIED_LIGHT.with(|cell| {
+        if cell.get() == Some(light) {
+            false
+        } else {
+            cell.set(Some(light));
+            true
+        }
+    });
+    if !changed {
+        return;
+    }
+    let theme = window.global::<Theme>();
+    if light {
+        apply_palette(&theme, &LIGHT_PALETTE);
+    } else {
+        apply_palette(&theme, &DARK_PALETTE);
     }
 }
 
@@ -43,6 +259,14 @@ pub fn apply_state(window: &MainWindow, state: &UiState) {
         UiLanguage::ZhCn => 1,
         UiLanguage::EnUs => 2,
     });
+    window.set_ui_theme(match config.ui.theme {
+        UiTheme::System => 0,
+        UiTheme::Light => 1,
+        UiTheme::Dark => 2,
+    });
+    apply_theme_for(window, config.ui.theme);
+    window.set_show_onboarding(!config.ui.onboarding_done);
+    window.set_update_auto_check(config.update.auto_check);
 
     window.set_connected(snapshot.device.connected);
     window.set_connection_text(
@@ -541,7 +765,233 @@ fn format_minutes(minutes: u32) -> String {
 
 /// Wire the Slint callbacks to daemon requests. Configuration callbacks send a
 /// full normalized Config via UpdateConfig; the daemon is the only writer.
-pub fn wire_callbacks(window: &MainWindow, send: fn(&Weak<MainWindow>, Request)) {
+
+// ---------------------------------------------------------------------------
+// Update controller: network work on a worker thread; Slint properties are
+// published from the UI poll tick.
+// ---------------------------------------------------------------------------
+
+#[derive(Default)]
+struct UpdateShared {
+    auto_checked: bool,
+    checked: bool,
+    checking: bool,
+    downloading: bool,
+    latest: Option<UpdateRelease>,
+    error: Option<String>,
+    installer_launched: bool,
+}
+
+/// Shared handle to the update worker state.
+#[derive(Clone)]
+pub struct UpdateController {
+    shared: Arc<Mutex<UpdateShared>>,
+}
+
+impl Default for UpdateController {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl UpdateController {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            shared: Arc::new(Mutex::new(UpdateShared::default())),
+        }
+    }
+
+    fn begin_check(&self) -> bool {
+        let Ok(mut shared) = self.shared.lock() else {
+            return false;
+        };
+        if shared.checking || shared.downloading {
+            return false;
+        }
+        shared.checking = true;
+        shared.error = None;
+        true
+    }
+
+    /// Start one background check per UI run when auto-check is enabled.
+    pub fn auto_check(&self, enabled: bool) {
+        if !enabled {
+            return;
+        }
+        let first = {
+            let Ok(mut shared) = self.shared.lock() else {
+                return;
+            };
+            if shared.auto_checked {
+                false
+            } else {
+                shared.auto_checked = true;
+                true
+            }
+        };
+        if first && self.begin_check() {
+            self.spawn_check_worker();
+        }
+    }
+
+    /// Manual "check for updates" from the UI.
+    pub fn check_now(&self) {
+        if let Ok(mut shared) = self.shared.lock() {
+            shared.auto_checked = true;
+        }
+        if self.begin_check() {
+            self.spawn_check_worker();
+        }
+    }
+
+    fn spawn_check_worker(&self) {
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let result = win_update::check_latest();
+            if let Ok(mut state) = shared.lock() {
+                state.checking = false;
+                state.checked = true;
+                match result {
+                    Ok(release) => {
+                        if is_newer(&release.tag, env!("CARGO_PKG_VERSION")) {
+                            state.latest = Some(release);
+                        } else {
+                            state.latest = None;
+                        }
+                        state.error = None;
+                    }
+                    Err(error) => {
+                        state.error = Some(error);
+                    }
+                }
+            }
+        });
+    }
+
+    /// One-click update: download + SHA-256 verify, then run the installer.
+    pub fn install_now(&self) {
+        let release = {
+            let Ok(mut state) = self.shared.lock() else {
+                return;
+            };
+            if state.checking || state.downloading {
+                return;
+            }
+            let Some(release) = state.latest.clone() else {
+                return;
+            };
+            state.downloading = true;
+            state.error = None;
+            state.installer_launched = false;
+            release
+        };
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let dir = win_update::update_staging_dir();
+            let result = win_update::download_and_verify(&release, &dir);
+            let installed = win_update::installed_uninstaller().is_some();
+            match result {
+                Ok(download) => {
+                    let launch = if installed {
+                        win_update::launch_silent_update(&download.path)
+                    } else {
+                        win_update::launch_installer_interactive(&download.path)
+                    };
+                    match launch {
+                        Ok(()) => {
+                            if let Ok(mut state) = shared.lock() {
+                                state.downloading = false;
+                                state.installer_launched = true;
+                                state.error = None;
+                            }
+                            if installed {
+                                // Give the helper a moment to start the installer,
+                                // then exit so the UI's files can be replaced.
+                                std::thread::sleep(Duration::from_millis(500));
+                                std::process::exit(0);
+                            }
+                        }
+                        Err(error) => {
+                            if let Ok(mut state) = shared.lock() {
+                                state.downloading = false;
+                                state.error = Some(error);
+                            }
+                        }
+                    }
+                }
+                Err(error) => {
+                    if let Ok(mut state) = shared.lock() {
+                        state.downloading = false;
+                        state.error = Some(error);
+                    }
+                }
+            }
+        });
+    }
+
+    /// Publish the update state to the Slint window (UI thread only).
+    pub fn publish(&self, window: &MainWindow) {
+        let Ok(shared) = self.shared.lock() else {
+            return;
+        };
+        let current = env!("CARGO_PKG_VERSION");
+        let mut available = false;
+        let mut can_install = false;
+        let mut busy = false;
+        let mut status = String::new();
+        let mut action = String::new();
+        if shared.checking {
+            status = i18n::t("正在检查更新…", "Checking for updates…");
+            busy = true;
+        } else if shared.downloading {
+            status = i18n::t(
+                "正在下载并校验更新…",
+                "Downloading and verifying the update…",
+            );
+            busy = true;
+            available = shared.latest.is_some();
+        } else if let Some(error) = &shared.error {
+            status = format!("{} {error}", i18n::t("更新失败：", "Update failed:"));
+            available = shared.latest.is_some();
+            can_install = shared.latest.is_some();
+        } else if shared.installer_launched {
+            status = i18n::t("已启动安装程序。", "Installer launched.");
+        } else if let Some(release) = &shared.latest {
+            available = true;
+            can_install = true;
+            action = format!(
+                "{} {}",
+                i18n::t("下载并安装", "Download and install"),
+                release.tag
+            );
+            status = if i18n::is_english() {
+                format!(
+                    "New version {} available (current v{current}).",
+                    release.tag
+                )
+            } else {
+                format!("发现新版本 {}（当前 v{current}）。", release.tag)
+            };
+        } else if shared.checked {
+            status = if i18n::is_english() {
+                format!("You're up to date (v{current}).")
+            } else {
+                format!("已是最新版本（v{current}）。")
+            };
+        }
+        window.set_update_status(status.into());
+        window.set_update_action_label(action.into());
+        window.set_update_available(available);
+        window.set_update_can_install(can_install);
+        window.set_update_busy(busy);
+    }
+}
+pub fn wire_callbacks(
+    window: &MainWindow,
+    send: fn(&Weak<MainWindow>, Request),
+    updates: &UpdateController,
+) {
     let weak = window.as_weak();
     window.on_mode_selected(move |index| {
         if index == 0 {
@@ -739,6 +1189,44 @@ pub fn wire_callbacks(window: &MainWindow, send: fn(&Weak<MainWindow>, Request))
             }
         });
     });
+
+    let weak = window.as_weak();
+    window.on_set_ui_theme(move |index| {
+        update_config(&weak, move |config| {
+            config.ui.theme = match index {
+                1 => UiTheme::Light,
+                2 => UiTheme::Dark,
+                _ => UiTheme::System,
+            };
+        });
+    });
+
+    let weak = window.as_weak();
+    window.on_onboarding_finish(move || {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_show_onboarding(false);
+        }
+        update_config(&weak, |config| config.ui.onboarding_done = true);
+    });
+
+    let weak = window.as_weak();
+    window.on_set_auto_update(move |enabled| {
+        update_config(&weak, move |config| config.update.auto_check = enabled);
+    });
+
+    window.on_uninstall_requested(move || {
+        if let Some(uninstaller) = flighter_win::update::installed_uninstaller() {
+            match std::process::Command::new(&uninstaller).spawn() {
+                Ok(_) => eprintln!("FLighter UI: launched uninstaller"),
+                Err(error) => eprintln!("FLighter UI: cannot launch uninstaller: {error}"),
+            }
+        }
+    });
+
+    let check_controller = updates.clone();
+    window.on_check_update(move || check_controller.check_now());
+    let install_controller = updates.clone();
+    window.on_install_update(move || install_controller.install_now());
 }
 
 fn update_config(weak: &Weak<MainWindow>, mutate: impl FnOnce(&mut Config)) {

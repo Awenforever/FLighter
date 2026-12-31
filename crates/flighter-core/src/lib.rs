@@ -13,6 +13,7 @@ pub mod layout;
 pub mod model;
 pub mod protocol;
 pub mod schedule;
+pub mod update;
 
 /// Crate version, reused by the binaries for diagnostics.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
