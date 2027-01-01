@@ -10,11 +10,15 @@ use flighter_core::ipc::{IPC_PROTOCOL_VERSION, Request, Response, StateSnapshot}
 use flighter_core::model::Mode;
 use flighter_win::ipc::PipeClient;
 
-fn usage() -> ! {
-    eprintln!(
+fn usage_text() -> String {
+    format!(
         "flighterctl {}\n\nUSAGE:\n    flighterctl state [--json]\n    flighterctl config\n    flighterctl apply-config <file.json>\n    flighterctl mode <screen|audio|static|off>\n    flighterctl power <on|off>\n    flighterctl brightness <0-100>\n    flighterctl color <#RRGGBB>\n    flighterctl doctor          (read-only local diagnostics, no daemon needed)\n    flighterctl probe <info|off|brightness|static|sync-once|stream|sections|listen> --allow-hardware [options]\n                                (exclusive real HID probe: low brightness, bounded, auto-off; see probe --help)\n    flighterctl autostart <on|off>  (per-user HKCU Run logon entry for the sibling flighter-daemon.exe)",
         env!("CARGO_PKG_VERSION")
-    );
+    )
+}
+
+fn usage() -> ! {
+    eprintln!("{}", usage_text());
     std::process::exit(2);
 }
 
@@ -120,6 +124,17 @@ fn main() -> ExitCode {
     let Some(command) = args.first().map(String::as_str) else {
         usage();
     };
+    match command {
+        "--help" | "-h" | "help" => {
+            println!("{}", usage_text());
+            return ExitCode::SUCCESS;
+        }
+        "--version" | "-V" => {
+            println!("flighterctl {}", env!("CARGO_PKG_VERSION"));
+            return ExitCode::SUCCESS;
+        }
+        _ => {}
+    }
     if command == "autostart" {
         let Some(value) = args.get(1).map(String::as_str) else {
             usage();

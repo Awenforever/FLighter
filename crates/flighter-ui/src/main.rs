@@ -1,3 +1,5 @@
+#![windows_subsystem = "windows"]
+
 //! FLighter native UI process. It is stateless: it polls the daemon over the
 //! current-user-only named pipe, sends explicit commands, and renders the
 //! returned snapshot. Closing this window ends only this process; the tray and

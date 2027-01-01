@@ -4,7 +4,7 @@
 ; writes the per-user HKCU Run value "FLighter".
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.0.1"
 #endif
 #ifndef StageDir
   #define StageDir "..\dist\stage"
