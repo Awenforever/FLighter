@@ -294,8 +294,11 @@ mod tests {
 
     #[test]
     fn uninstaller_detection_requires_a_real_file() {
-        let dir =
-            std::env::temp_dir().join(format!("flighter-uninstaller-test-{}", std::process::id()));
+        let dir = std::env::current_exe()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("flighter-uninstaller-test-dir");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         assert!(uninstaller_path_for(&dir).is_none());
