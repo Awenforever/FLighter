@@ -70,3 +70,16 @@ and phone-camera screenshots); public notes record only the conclusions.
 - [x] Release notes finalized for 1.0.0 list known limitations and how to roll back to the vendor application ([docs/RELEASE_NOTES.md](RELEASE_NOTES.md)); finalized 2027-01-01.
 - [x] CI green on main (`9c5b2c4`, run 53081967410 success); tag `v1.0.0` pushed; GitHub Release published 2027-01-01 with `FLighter-1.0.0-win64-portable.zip` (9,189,993 B, SHA256 `b425c875f4fa75e6352c1d447cd96f6246a3dcec13bdddd9150fa4383417e8ae`), `FLighter-1.0.0-win64-setup.exe` (8,549,281 B, SHA256 `c5436a2b636165db04a15fceeb14f18b329f0911e6d8f5273eb15aefb6b96bef`) and `SHA256SUMS.txt` (199 B) — https://github.com/Awenforever/FLighter/releases/tag/v1.0.0.
 - [x] CollabCenter LOG records final evidence and residual risks (`projects/apps/flighter/LOG.md`, center commit `e1a8233`).
+
+## 2. 1.0.1 residual-closure verification (2027-01-01, owner assigned Invictus + Valentines)
+
+Owner direction: Invictus is used for tests that operate the lighting without rebooting; Valentines (second host) is used for foreground UI and reboot tests without lighting. The owner asked to close every remaining residual that can be solved.
+
+| Residual | How verified | Status |
+|---|---|---|
+| Console window opened by UI/daemon on launch or logon | Valentines console session 1: window enumeration before/after launching 1.0.0 vs 1.0.1 (`WindowsTerminal` window titled `...\flighter-ui.exe` existed only with 1.0.0); PE subsystem check (daemon/UI = Windows GUI, ctl = console) | **Closed in 1.0.1** |
+| `flighterctl --help` / `--version` failed with IPC error | New integration tests `crates/flighterctl/tests/cli.rs` (help/-h/help, version/-V, no-args usage); full `cargo test --workspace --offline` = 123 passed, 2 ignored | **Closed in 1.0.1** |
+| Independent clean-host rebuild | Valentines: fresh GitHub clone of 1.0.1 main, Rust 1.101.0, MSVC 14.44, SDK 10.0.26100, Inno 6.7.4, MinGit 2.52; `cargo build --release` + `scripts/package.ps1` | In progress (see post-release patch) |
+| Real next-logon autostart + fresh-logon tray retry | Valentines: install 1.0.1, enable autostart, reboot, check daemon auto-started in session 1 and tray icon present | In progress (see post-release patch) |
+| Real one-click upgrade from a published release | Valentines: install published 1.0.0, UI Diagnostics → 检查更新 → 下载并安装 v1.0.1; verify files/version updated and UI relaunched | In progress (see post-release patch) |
+| Open-source reference comparison | Source/license survey completed for 7 projects (docs/PRIOR_ART.md); quiklight-windows has no binary release — build-from-source benchmark on the target strip | In progress (see post-release patch) |
