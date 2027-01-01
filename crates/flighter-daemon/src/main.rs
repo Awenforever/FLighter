@@ -1,3 +1,5 @@
+#![windows_subsystem = "windows"]
+
 //! FLighter background daemon.
 
 mod engine;
